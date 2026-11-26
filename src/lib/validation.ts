@@ -30,6 +30,16 @@ const optionalUrl = z
     error: "Enter a full link starting with https://",
   });
 
+export const messageTemplatesSchema = z
+  .array(
+    z.object({
+      id: z.string().trim().min(1).max(40).regex(/^[a-z0-9-]+$/, "Use a short id."),
+      label: z.string().trim().min(1, "Enter a message name.").max(40, "That name is too long."),
+      text: z.string().trim().min(1, "Enter the message.").max(500, "That message is too long."),
+    }),
+  )
+  .max(40, "Keep the list to 40 messages.");
+
 export const phoneField = z
   .string()
   .trim()

@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
-import { STARTER_BATCHES, ordinalLabel } from "@/lib/batches";
+import { STARTER_BATCHES, messageTemplatesFrom, ordinalLabel, type MessageTemplate } from "@/lib/batches";
 import { classPay } from "@/lib/faculty";
 import { assignmentId, batchId, facultyPayId } from "@/lib/ids";
 import { hashToken } from "@/lib/security";
@@ -741,6 +741,20 @@ export class FileStore implements LeadStore {
         if (member.batchId === batchId) member.messaged = false;
       }
       await this.write(body);
+    });
+  }
+
+  async listMessageTemplates() {
+    const body = await this.read();
+    return messageTemplatesFrom(body.meta.messageTemplates);
+  }
+
+  async saveMessageTemplates(items: MessageTemplate[]) {
+    return this.locked(async () => {
+      const body = await this.read();
+      body.meta.messageTemplates = JSON.stringify(items);
+      await this.write(body);
+      return items;
     });
   }
 

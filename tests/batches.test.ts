@@ -229,5 +229,13 @@ test("student batches start with SASI and WISE and keep an added person", async 
   assert.equal((await store.listBatches("student")).some((batch) => batch.id === extra.id), false);
   assert.equal((await store.listMembers(extra.id)).length, 0);
   assert.equal(await store.deleteBatch("SVB-MISSING"), false);
+  const templates = await store.listMessageTemplates();
+  assert.equal(templates.some((item) => item.label === "Call me now"), true);
+  const messages = await store.saveMessageTemplates([
+    ...templates,
+    { id: "pay", label: "Payment Received", text: "Hi {name}, we received your payment." },
+  ]);
+  assert.equal(messages.at(-1)?.label, "Payment Received");
+  assert.equal((await store.listMessageTemplates()).at(-1)?.id, "pay");
   storeModule.resetStoreForTests();
 });

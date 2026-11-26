@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { Pool } from "pg";
-import { STARTER_BATCHES, ordinalLabel } from "@/lib/batches";
+import { STARTER_BATCHES, messageTemplatesFrom, ordinalLabel, type MessageTemplate } from "@/lib/batches";
 import { classPay } from "@/lib/faculty";
 import { assignmentId, batchId, facultyPayId } from "@/lib/ids";
 import { hashToken } from "@/lib/security";
@@ -135,6 +135,21 @@ export class PostgresStore implements LeadStore {
       });
     }
     return this.ready;
+  }
+
+  async listMessageTemplates() {
+    await this.init();
+    const result = await pool().query<{ value: string }>("SELECT value FROM app_meta WHERE key = $1", ["messageTemplates"]);
+    return messageTemplatesFrom(result.rows[0]?.value);
+  }
+
+  async saveMessageTemplates(items: MessageTemplate[]) {
+    await this.init();
+    await pool().query(
+      "INSERT INTO app_meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+      ["messageTemplates", JSON.stringify(items)],
+    );
+    return items;
   }
 
   async getSecret(name: string) {

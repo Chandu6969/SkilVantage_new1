@@ -528,6 +528,14 @@
   text-transform: uppercase;
 }
 
+.msg-add {
+  color: #d6ff4a;
+}
+
+.desk[data-theme="light"] .msg-add {
+  color: #3f6212;
+}
+
 .desk-composer {
   border-radius: 1rem;
   padding: 2px;

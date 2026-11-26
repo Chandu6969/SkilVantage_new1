@@ -19,13 +19,38 @@ export const STARTER_BATCHES: TrainingBatch[] = [
   },
 ];
 
-export const MESSAGE_TEMPLATES = [
+export type MessageTemplate = { id: string; label: string; text: string };
+
+export const MESSAGE_TEMPLATES: MessageTemplate[] = [
   { id: "call", label: "Call me now", text: "Hi {name}, please call me when you see this." },
   { id: "start", label: "Class starting", text: "Hi {name}, class is starting. Please join now." },
   { id: "cancel", label: "Class cancelled", text: "Hi {name}, today's class is cancelled. I will share the new time." },
   { id: "time", label: "Time changed", text: "Hi {name}, the class time has changed. Please check the new timing." },
   { id: "absent", label: "Absent check-in", text: "Hi {name}, you were marked absent today. Reply here if you are joining late." },
-] as const;
+];
+
+export function defaultMessageTemplates(): MessageTemplate[] {
+  return MESSAGE_TEMPLATES.map((item) => ({ ...item }));
+}
+
+export function messageTemplatesFrom(raw: string | undefined | null): MessageTemplate[] {
+  if (raw == null || raw === "") return defaultMessageTemplates();
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return defaultMessageTemplates();
+    return parsed.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const row = item as Partial<MessageTemplate>;
+      const id = String(row.id || "").trim();
+      const label = String(row.label || "").trim();
+      const text = String(row.text || "").trim();
+      if (!id || !label || !text) return [];
+      return [{ id, label, text }];
+    });
+  } catch {
+    return defaultMessageTemplates();
+  }
+}
 
 const AVATARS = ["#7c5cbf", "#3b6fd8", "#e08a2c", "#d15a78", "#1f9d78", "#6d5bd0"];
 

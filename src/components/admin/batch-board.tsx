@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { rupees } from "@/components/admin/desk-charts";
-import { MESSAGE_TEMPLATES, batchLook, callHref, displayPhone, initials, personalize, whatsAppHref } from "@/lib/batches";
+import { MessageLibrary } from "@/components/admin/message-library";
+import { batchLook, callHref, displayPhone, initials, personalize, whatsAppHref } from "@/lib/batches";
+import type { MessageTemplate } from "@/lib/batches";
 import type { AttendanceMark, BatchMember, ClassDayStatus, FeePayment, TrainingBatch } from "@/lib/types";
 
 type Filter = "all" | "unsent" | "absent";
@@ -44,9 +46,9 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
 
   const sent = rows.filter((row) => row.messaged).length;
 
-  function applyTemplate(id: string, text: string) {
-    setActive(id);
-    setDraft(text);
+  function applyTemplate(template: MessageTemplate) {
+    setActive(template.id);
+    setDraft(template.text);
   }
 
   async function patch(id: string, body: { messaged?: boolean; absentToday?: boolean }) {
@@ -210,18 +212,7 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
     <div className="mt-4 grid gap-4">
       <section className="rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4">
         <p className="text-xs tracking-[0.16em] text-[var(--desk-muted)]">MESSAGE</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {MESSAGE_TEMPLATES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => applyTemplate(item.id, item.text)}
-              className={`rounded-full border px-3 py-1.5 text-sm ${active === item.id ? "border-[#14967c] bg-[#14967c] text-white" : "border-[var(--desk-line)] text-[var(--desk-text)]"}`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <MessageLibrary active={active} onApply={applyTemplate} />
         <div className="desk-composer mt-4">
           <textarea
             value={draft}

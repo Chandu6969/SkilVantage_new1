@@ -19,6 +19,7 @@ import type {
   StoredFile,
   TrainingBatch,
 } from "@/lib/types";
+import type { MessageTemplate } from "@/lib/batches";
 
 /**
  * Lead store used by the website and by /api/v1.
@@ -63,6 +64,8 @@ export interface LeadStore {
   listRemoved(learnerType?: LearnerType): Promise<RemovedLearner[]>;
   addRemoved(item: RemovedLearner): Promise<void>;
   resetMessaged(batchId: string): Promise<void>;
+  listMessageTemplates(): Promise<MessageTemplate[]>;
+  saveMessageTemplates(items: MessageTemplate[]): Promise<MessageTemplate[]>;
   listAttendance(batchId: string): Promise<AttendanceMark[]>;
   markAttendance(mark: AttendanceMark): Promise<AttendanceMark>;
   clearAttendance(batchId: string, memberId: string, date: string): Promise<void>;
