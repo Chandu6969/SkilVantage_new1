@@ -223,8 +223,8 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
     <div className="mt-4 grid gap-4">
       <section className="rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4">
         <p className="text-xs tracking-[0.16em] text-[var(--desk-muted)]">MESSAGE</p>
-        <MessageLibrary active={active} onApply={applyTemplate} />
-        <div className="desk-composer relative mt-4">
+        <MessageLibrary active={active} onApply={applyTemplate} tone={look.from} accent={look.to} />
+        <div className="desk-composer relative mt-4" style={{ background: `linear-gradient(135deg, ${look.from}, ${look.to})` }}>
           <textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -232,18 +232,18 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
           />
           <span className="absolute right-3 bottom-3 flex items-center gap-2">
             <button type="button" onClick={clearMessage} className="h-9 rounded-full border border-white/15 bg-[#24312d] px-3 text-sm text-white/85">Clear</button>
-            <button type="button" onClick={shareMessage} className="h-9 rounded-full bg-[#25D366] px-4 text-sm font-medium text-[#06281a]">Share</button>
+            <button type="button" onClick={shareMessage} className="h-9 rounded-full px-4 text-sm font-medium text-white" style={{ background: look.from }}>Share</button>
           </span>
         </div>
         <p className="mt-2 text-xs text-[var(--desk-muted)]">Use {"{name}"} to insert each {noun}&apos;s name. Share opens WhatsApp so you can pick a group. Leave the box empty to open the chat without any text.</p>
-        <button type="button" onClick={openNext} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#14967c] font-medium text-white">
+        <button type="button" onClick={openNext} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl font-medium text-white" style={{ background: `linear-gradient(90deg, ${look.from}, ${look.to})` }}>
           Open next unsent
         </button>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <button type="button" onClick={() => void copyMessage()} className="h-11 rounded-xl border border-[var(--desk-line)] text-sm">Copy message</button>
           <button type="button" onClick={() => void resetSent()} className="h-11 rounded-xl border border-[var(--desk-line)] text-sm">Reset sent</button>
         </div>
-        {notice ? <p className="mt-3 text-sm text-[#8ee0c0]">{notice}</p> : null}
+        {notice ? <p className="mt-3 text-sm" style={{ color: look.to }}>{notice}</p> : null}
         {error ? <p className="mt-3 text-sm text-red-300">{error}</p> : null}
       </section>
 
@@ -253,12 +253,12 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
             <p className="text-xs tracking-[0.16em] text-[var(--desk-muted)]">{batch.learnerType === "student" ? "STUDENTS" : "PROFESSIONALS"}</p>
             <p className="mt-1 text-sm">{sent} of {rows.length} messaged</p>
           </div>
-          <button type="button" onClick={() => setShowForm((value) => !value)} className="h-10 rounded-xl bg-[#14967c] px-4 text-sm text-white">
+          <button type="button" onClick={() => setShowForm((value) => !value)} className="h-10 rounded-xl px-4 text-sm text-white" style={{ background: look.from }}>
             {showForm ? "Close form" : `Add ${noun}`}
           </button>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-gradient-to-r from-[#7c5cff] via-[#22d3ee] to-[#3dff9a]" style={{ width: rows.length ? `${(sent / rows.length) * 100}%` : "0%" }} />
+          <div className="h-full rounded-full" style={{ width: rows.length ? `${(sent / rows.length) * 100}%` : "0%", background: `linear-gradient(90deg, ${look.from}, ${look.to})` }} />
         </div>
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
           {(["all", "unsent", "absent"] as const).map((item) => (
@@ -282,7 +282,7 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
               {batches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
             <input value={form.branch} onChange={(event) => setForm({ ...form, branch: event.target.value })} placeholder="Branch" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3" />
-            <button type="submit" disabled={saving} className="h-11 rounded-xl bg-[#14967c] text-sm text-white disabled:opacity-60">{saving ? "Saving…" : `Save ${noun}`}</button>
+            <button type="submit" disabled={saving} className="h-11 rounded-xl text-sm text-white disabled:opacity-60" style={{ background: look.from }}>{saving ? "Saving…" : `Save ${noun}`}</button>
           </form>
         ) : null}
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -301,7 +301,7 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
                   {batches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
                 <span className="flex gap-2">
-                  <button type="submit" disabled={saving} className="h-10 rounded-xl bg-[#14967c] px-4 text-sm text-white disabled:opacity-60">{saving ? "Saving…" : "Save"}</button>
+                  <button type="submit" disabled={saving} className="h-10 rounded-xl px-4 text-sm text-white disabled:opacity-60" style={{ background: look.from }}>{saving ? "Saving…" : "Save"}</button>
                   <button type="button" onClick={() => setEditing(null)} className="h-10 rounded-xl border border-[var(--desk-line)] px-4 text-sm">Cancel</button>
                 </span>
               </form>

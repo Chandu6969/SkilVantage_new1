@@ -14,7 +14,7 @@ export function DeskHeader({
   return (
     <header className="desk-hero" style={tone ? { background: `linear-gradient(90deg, ${tone.from} 0%, ${tone.to} 100%)` } : undefined}>
       <div>
-        <p className="desk-pill"><span className="size-1.5 rounded-full bg-[#b8ffd4]" /> {eyebrow}</p>
+        <p className="desk-pill"><span className={`size-1.5 rounded-full ${tone ? "bg-white/80" : "bg-[#b8ffd4]"}`} /> {eyebrow}</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
         <p className="mt-1 text-sm text-white/80">{subtitle}</p>
       </div>

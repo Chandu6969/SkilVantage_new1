@@ -47,11 +47,11 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
       <DeskHeader
         eyebrow={batch.label}
         tone={look}
-        title={<><span className="desk-skil">Skil</span><span className="text-white">Vantage</span> · {batch.name}</>}
+        title={<><span className="text-white">SkilVantage</span> · {batch.name}</>}
         subtitle={`${batch.learnerType === "student" ? "Student" : "Professional"} communication · add people · WhatsApp`}
       />
       <div className="mt-4 flex gap-2 overflow-x-auto text-sm">
-        <Link href={back} className="rounded-xl bg-[#14967c] px-3 py-2 text-white">{batch.learnerType === "student" ? "Students" : "Professionals"}</Link>
+        <Link href={back} className="rounded-xl px-3 py-2 text-white" style={{ background: look.from }}>{batch.learnerType === "student" ? "Students" : "Professionals"}</Link>
         <Link href={`/admin/attendance?batch=${batch.id}`} className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Take Attendance</Link>
         <Link href="/admin/assignments" className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Assignments</Link>
         <Link href="/admin/cash" className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Fee Dues</Link>

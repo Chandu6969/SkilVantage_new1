@@ -12,9 +12,13 @@ function newId() {
 export function MessageLibrary({
   active,
   onApply,
+  tone = "#14967c",
+  accent = "#d6ff4a",
 }: {
   active: string;
   onApply: (template: MessageTemplate) => void;
+  tone?: string;
+  accent?: string;
 }) {
   const [templates, setTemplates] = useState<MessageTemplate[]>(MESSAGE_TEMPLATES);
   const [editing, setEditing] = useState<string | null>(null);
@@ -99,12 +103,12 @@ export function MessageLibrary({
           <input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} placeholder="Message name" maxLength={40} className="h-10 rounded-xl border border-[var(--desk-line)] bg-transparent px-3 text-sm" />
           <textarea value={form.text} onChange={(event) => setForm({ ...form, text: event.target.value })} placeholder="Hi {name}, …" maxLength={500} className="min-h-20 rounded-xl border border-[var(--desk-line)] bg-transparent px-3 py-2 text-sm" />
           <span className="flex gap-2">
-            <button type="submit" disabled={pending} className="h-9 rounded-xl bg-[#14967c] px-3 text-sm text-white disabled:opacity-60">{pending ? "Saving…" : "Save"}</button>
+            <button type="submit" disabled={pending} className="h-9 rounded-xl px-3 text-sm text-white disabled:opacity-60" style={{ background: tone }}>{pending ? "Saving…" : "Save"}</button>
             <button type="button" onClick={() => setEditing(null)} className="h-9 rounded-xl border border-[var(--desk-line)] px-3 text-sm">Cancel</button>
           </span>
         </form>
       ) : (
-        <div key={item.id} className={`flex items-center rounded-full border ${active === item.id ? "border-[#14967c] bg-[#14967c] text-white" : "border-[var(--desk-line)] bg-[var(--desk-card-2)] text-[var(--desk-text)]"}`}>
+        <div key={item.id} className={`flex items-center rounded-full border ${active === item.id ? "text-white" : "border-[var(--desk-line)] bg-[var(--desk-card-2)] text-[var(--desk-text)]"}`} style={active === item.id ? { background: tone, borderColor: tone } : undefined}>
           <button type="button" onClick={() => onApply(item)} className="min-w-0 flex-1 truncate px-4 py-2 text-left text-sm">
             {item.label}
           </button>
@@ -121,12 +125,12 @@ export function MessageLibrary({
           <input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} placeholder="Message name" maxLength={40} className="h-10 rounded-xl border border-[var(--desk-line)] bg-transparent px-3 text-sm" />
           <textarea value={form.text} onChange={(event) => setForm({ ...form, text: event.target.value })} placeholder="Hi {name}, …" maxLength={500} className="min-h-20 rounded-xl border border-[var(--desk-line)] bg-transparent px-3 py-2 text-sm" />
           <span className="flex gap-2">
-            <button type="submit" disabled={pending} className="h-9 rounded-xl bg-[#14967c] px-3 text-sm text-white disabled:opacity-60">{pending ? "Saving…" : "Save"}</button>
+            <button type="submit" disabled={pending} className="h-9 rounded-xl px-3 text-sm text-white disabled:opacity-60" style={{ background: tone }}>{pending ? "Saving…" : "Save"}</button>
             <button type="button" onClick={() => setEditing(null)} className="h-9 rounded-xl border border-[var(--desk-line)] px-3 text-sm">Cancel</button>
           </span>
         </form>
       ) : (
-        <button type="button" onClick={startNew} className="msg-add inline-flex w-fit items-center gap-1 px-1 py-1 text-sm">
+        <button type="button" onClick={startNew} className="inline-flex w-fit items-center gap-1 px-1 py-1 text-sm" style={{ color: accent }}>
           <Plus className="size-4" /> New message
         </button>
       )}
