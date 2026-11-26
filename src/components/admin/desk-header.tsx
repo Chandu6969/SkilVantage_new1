@@ -4,13 +4,15 @@ export function DeskHeader({
   eyebrow,
   title,
   subtitle,
+  tone,
 }: {
   eyebrow: string;
   title: React.ReactNode;
   subtitle: string;
+  tone?: { from: string; to: string };
 }) {
   return (
-    <header className="desk-hero">
+    <header className="desk-hero" style={tone ? { background: `linear-gradient(90deg, ${tone.from} 0%, ${tone.to} 100%)` } : undefined}>
       <div>
         <p className="desk-pill"><span className="size-1.5 rounded-full bg-[#b8ffd4]" /> {eyebrow}</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>

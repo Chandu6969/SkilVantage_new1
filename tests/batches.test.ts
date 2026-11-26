@@ -1,8 +1,19 @@
+import { batchLook } from "../src/lib/batches";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+
+test("SASI stays green, WISE is violet, and the next batch takes another colour", () => {
+  const sasi = batchLook({ name: "SASI", learnerType: "student", sort: 1 });
+  const wise = batchLook({ name: "WISE", learnerType: "student", sort: 2 });
+  const next = batchLook({ name: "Evening", learnerType: "student", sort: 3 });
+  assert.equal(sasi.from, "#064e3b");
+  assert.equal(wise.from, "#4c1d95");
+  assert.notEqual(next.from, sasi.from);
+  assert.notEqual(next.from, wise.from);
+});
 
 test("student batches start with SASI and WISE and keep an added person", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sv-batches-"));

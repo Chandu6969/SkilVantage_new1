@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { rupees } from "@/components/admin/desk-charts";
 import { MessageLibrary } from "@/components/admin/message-library";
-import { batchLook, callHref, displayPhone, groupHref, groupMessage, initials, personalize, whatsAppHref } from "@/lib/batches";
+import { batchLook, callHref, displayPhone, groupMessage, initials, personalize, whatsAppHref } from "@/lib/batches";
 import type { MessageTemplate } from "@/lib/batches";
 import type { AttendanceMark, BatchMember, ClassDayStatus, FeePayment, TrainingBatch } from "@/lib/types";
 
@@ -31,9 +31,6 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
     return map;
   });
   const [lit, setLit] = useState<Record<string, string>>({});
-  const [groupLink, setGroupLink] = useState(batch.groupLink || "");
-  const [groupDraft, setGroupDraft] = useState(batch.groupLink || "");
-  const [showGroup, setShowGroup] = useState(false);
   const noun = batch.learnerType === "student" ? "student" : "professional";
   const look = batchLook(batch);
 
@@ -85,53 +82,15 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
     openChat(next, true);
   }
 
-  async function saveGroupLink(event?: React.FormEvent, nextLink = groupDraft) {
-    event?.preventDefault();
-    const link = nextLink.trim();
-    if (link && !groupHref(link)) {
-      setError("Paste a WhatsApp group link from chat.whatsapp.com.");
-      return;
-    }
-    setSaving(true);
-    setError("");
-    try {
-    const response = await fetch(`/api/v1/admin/batches/${batch.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ groupLink: link }),
-    });
-    const data = (await response.json()) as { ok?: boolean; error?: string; batch?: TrainingBatch };
-    if (!response.ok || !data.ok || !data.batch) {
-      setError(data.error || "The group link could not be saved.");
-      return;
-    }
-    setGroupLink(data.batch.groupLink || "");
-    setGroupDraft(data.batch.groupLink || "");
-    setShowGroup(false);
-    setNotice(data.batch.groupLink ? "Group link saved." : "Group link removed.");
-    } catch {
-      setError("The group link could not be saved.");
-    } finally {
-      setSaving(false);
-    }
+  function shareMessage() {
+    const text = groupMessage(draft);
+    const href = text ? `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}` : "https://api.whatsapp.com/send";
+    window.open(href, "_blank", "noopener,noreferrer");
   }
 
-  async function sendToGroup() {
-    const href = groupHref(groupLink);
-    if (!href) {
-      setShowGroup(true);
-      setError("Paste this batch's WhatsApp group link first.");
-      return;
-    }
-    const text = groupMessage(draft);
-    try {
-      if (text) await navigator.clipboard.writeText(text);
-    } catch {
-      /* The group still opens if the browser blocks copying. */
-    }
-    window.open(href, "_blank", "noopener,noreferrer");
-    setError("");
-    setNotice(text ? "Group opened. The message is copied, so paste it into the group." : "Group opened.");
+  function clearMessage() {
+    setDraft("");
+    setActive("");
   }
 
   async function copyMessage() {
@@ -265,37 +224,21 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
       <section className="rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4">
         <p className="text-xs tracking-[0.16em] text-[var(--desk-muted)]">MESSAGE</p>
         <MessageLibrary active={active} onApply={applyTemplate} />
-        <div className="desk-composer mt-4">
+        <div className="desk-composer relative mt-4">
           <textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Type a message, or leave this empty to just open the WhatsApp chat…"
           />
+          <span className="absolute right-3 bottom-3 flex items-center gap-2">
+            <button type="button" onClick={clearMessage} className="h-9 rounded-full border border-white/15 bg-[#24312d] px-3 text-sm text-white/85">Clear</button>
+            <button type="button" onClick={shareMessage} className="h-9 rounded-full bg-[#25D366] px-4 text-sm font-medium text-[#06281a]">Share</button>
+          </span>
         </div>
-        <p className="mt-2 text-xs text-[var(--desk-muted)]">Use {"{name}"} to insert each {noun}&apos;s name. Leave the box empty to open the chat without any text.</p>
+        <p className="mt-2 text-xs text-[var(--desk-muted)]">Use {"{name}"} to insert each {noun}&apos;s name. Share opens WhatsApp so you can pick a group. Leave the box empty to open the chat without any text.</p>
         <button type="button" onClick={openNext} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#14967c] font-medium text-white">
           Open next unsent
         </button>
-        <button type="button" onClick={() => void sendToGroup()} className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#25D366] font-medium text-[#25D366]">
-          Send to group
-        </button>
-        {showGroup ? (
-          <form onSubmit={(event) => void saveGroupLink(event)} className="mt-2 grid gap-2">
-            <input
-              value={groupDraft}
-              onChange={(event) => setGroupDraft(event.target.value)}
-              placeholder="https://chat.whatsapp.com/…"
-              className="h-11 rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] px-3 text-sm"
-            />
-            <span className="flex flex-wrap gap-2">
-              <button type="submit" disabled={saving} className="h-10 rounded-xl bg-[#25D366] px-4 text-sm font-medium text-[#06281a] disabled:opacity-60">{saving ? "Saving…" : "Save group link"}</button>
-              {groupLink ? <button type="button" onClick={() => void saveGroupLink(undefined, "")} className="h-10 rounded-xl border border-[var(--desk-line)] px-4 text-sm">Remove</button> : null}
-              <button type="button" onClick={() => { setShowGroup(false); setGroupDraft(groupLink); }} className="h-10 rounded-xl border border-[var(--desk-line)] px-4 text-sm">Close</button>
-            </span>
-          </form>
-        ) : (
-          <button type="button" onClick={() => setShowGroup(true)} className="mt-2 text-left text-xs text-[var(--desk-muted)]">{groupLink ? "Change group link" : "Add this batch's WhatsApp group link"}</button>
-        )}
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <button type="button" onClick={() => void copyMessage()} className="h-11 rounded-xl border border-[var(--desk-line)] text-sm">Copy message</button>
           <button type="button" onClick={() => void resetSent()} className="h-11 rounded-xl border border-[var(--desk-line)] text-sm">Reset sent</button>

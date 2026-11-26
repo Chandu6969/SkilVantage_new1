@@ -4,6 +4,7 @@ import { BatchBoard } from "@/components/admin/batch-board";
 import { BatchRename } from "@/components/admin/batch-rename";
 import { DeleteBatch } from "@/components/admin/delete-batch";
 import { DeskHeader } from "@/components/admin/desk-header";
+import { batchLook } from "@/lib/batches";
 import { todayIST } from "@/lib/dates";
 import { getStore } from "@/lib/store";
 
@@ -39,11 +40,13 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
   const todayMarks = (await store.listAttendance(id)).filter((mark) => mark.date === today);
   const peers = await store.listBatches(batch.learnerType);
   const back = batch.learnerType === "student" ? "/admin/students" : "/admin/professionals";
+  const look = batchLook(batch);
 
   return (
     <div>
       <DeskHeader
         eyebrow={batch.label}
+        tone={look}
         title={<><span className="desk-skil">Skil</span><span className="text-white">Vantage</span> · {batch.name}</>}
         subtitle={`${batch.learnerType === "student" ? "Student" : "Professional"} communication · add people · WhatsApp`}
       />
@@ -53,7 +56,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         <Link href="/admin/assignments" className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Assignments</Link>
         <Link href="/admin/cash" className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Fee Dues</Link>
         <Link href="/admin/attendance" className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Attendance Reports</Link>
-        <BatchRename batch={batch} tone="#065f46" />
+        <BatchRename batch={batch} tone={look.from} />
         <DeleteBatch id={batch.id} name={batch.name} count={members.length} back={back} light />
       </div>
       <BatchBoard batch={batch} members={members} batches={peers} fees={[...fees, ...cashFees]} today={today} todayMarks={todayMarks} />
