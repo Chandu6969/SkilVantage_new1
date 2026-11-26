@@ -41,7 +41,7 @@ export function courseWash(slug: string) {
   const look = programLook(slug);
   return {
     ...courseVars(slug),
-    background: `linear-gradient(180deg, color-mix(in srgb, ${look.to} 52%, white), color-mix(in srgb, ${look.from} 40%, white))`,
+    background: `linear-gradient(180deg, color-mix(in srgb, ${look.to} 34%, white), color-mix(in srgb, ${look.from} 18%, white))`,
     color: look.from,
   } as CSSProperties;
 }

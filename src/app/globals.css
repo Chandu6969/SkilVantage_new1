@@ -368,12 +368,13 @@
 
 .sv-course-panel,
 .sv-course-body :where(.bg-card, .bg-secondary) {
-  background: color-mix(in srgb, var(--course-soft) 58%, white);
-  border-color: color-mix(in srgb, var(--course) 28%, white);
+  background: color-mix(in srgb, var(--course-soft) 14%, white);
+  border: 1px solid color-mix(in srgb, var(--course) 16%, white);
+  color: var(--course);
 }
 
 .sv-course-panel-deep {
-  background: color-mix(in srgb, var(--course) 42%, white);
+  background: color-mix(in srgb, var(--course) 10%, white);
 }
 
 .sv-course-body .bg-ink {
