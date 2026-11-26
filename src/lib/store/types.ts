@@ -55,7 +55,7 @@ export interface LeadStore {
   listBatches(learnerType?: LearnerType): Promise<TrainingBatch[]>;
   getBatch(id: string): Promise<TrainingBatch | null>;
   createBatch(input: { name: string; learnerType: LearnerType }): Promise<TrainingBatch>;
-  updateBatch(id: string, patch: { name: string }): Promise<TrainingBatch | null>;
+  updateBatch(id: string, patch: { name?: string; groupLink?: string }): Promise<TrainingBatch | null>;
   deleteBatch(id: string): Promise<boolean>;
   listMembers(batchId: string): Promise<BatchMember[]>;
   addMember(member: BatchMember): Promise<void>;

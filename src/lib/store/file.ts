@@ -38,6 +38,7 @@ function emptyBody(): FileBody {
 
 export class FileStore implements LeadStore {
   kind: LeadStore["kind"] = "file";
+  readonly storeVersion = 2;
   private queue: Promise<unknown> = Promise.resolve();
 
   private dir() {
@@ -276,7 +277,8 @@ export class FileStore implements LeadStore {
       if (changed) await this.write(body);
       return body.batches
         .filter((item) => !learnerType || item.learnerType === learnerType)
-        .sort((a, b) => a.sort - b.sort);
+        .sort((a, b) => a.sort - b.sort)
+        .map((item) => ({ ...item, groupLink: item.groupLink || "" }));
     });
   }
 
@@ -293,7 +295,7 @@ export class FileStore implements LeadStore {
       const duplicate = body.batches.find(
         (item) => item.learnerType === input.learnerType && item.name.toLowerCase() === name.toLowerCase(),
       );
-      if (duplicate) return duplicate;
+      if (duplicate) return { ...duplicate, groupLink: duplicate.groupLink || "" };
       const sort = body.batches.filter((item) => item.learnerType === input.learnerType).reduce((max, item) => Math.max(max, item.sort), 0) + 1;
       const batch: TrainingBatch = {
         id: batchId(),
@@ -302,6 +304,7 @@ export class FileStore implements LeadStore {
         learnerType: input.learnerType,
         sort,
         createdAt: new Date().toISOString(),
+        groupLink: "",
       };
       body.batches.push(batch);
       await this.write(body);
@@ -309,14 +312,16 @@ export class FileStore implements LeadStore {
     });
   }
 
-  async updateBatch(id: string, patch: { name: string }) {
+  async updateBatch(id: string, patch: { name?: string; groupLink?: string }) {
     return this.locked(async () => {
       const body = await this.read();
       const batch = body.batches.find((item) => item.id === id);
       if (!batch) return null;
-      batch.name = patch.name.trim();
+      if (patch.name !== undefined) batch.name = patch.name.trim();
+      if (patch.groupLink !== undefined) batch.groupLink = patch.groupLink.trim();
+      batch.groupLink ||= "";
       await this.write(body);
-      return batch;
+      return { ...batch, groupLink: batch.groupLink || "" };
     });
   }
 

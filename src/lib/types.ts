@@ -32,6 +32,7 @@ export interface TrainingBatch {
   learnerType: LearnerType;
   sort: number;
   createdAt: string;
+  groupLink: string;
 }
 
 export interface BatchMember {

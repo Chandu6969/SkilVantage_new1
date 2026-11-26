@@ -1,3 +1,4 @@
+import { groupHref } from "@/lib/batches";
 import { memberId, registrationId, removedId } from "@/lib/ids";
 import { assertSameOrigin, json, readJson } from "@/lib/security";
 import { getStore } from "@/lib/store";
@@ -44,6 +45,13 @@ export async function patchBatch(req: Request, ctx: { params: Promise<{ id: stri
   if (!current) return json({ ok: false, error: "Batch not found." }, 404);
   const body = await readJson(req);
   if (!body.ok) return json({ ok: false, error: body.error }, 400);
+  const incoming = body.data && typeof body.data === "object" ? body.data as { name?: unknown; groupLink?: unknown } : {};
+  if (typeof incoming.groupLink === "string" && incoming.name === undefined) {
+    const link = incoming.groupLink.trim();
+    if (link && !groupHref(link)) return json({ ok: false, error: "Paste a WhatsApp group link from chat.whatsapp.com." }, 400);
+    const batch = await getStore().updateBatch(id, { groupLink: link });
+    return json({ ok: true, batch });
+  }
   const parsed = batchCreateSchema.pick({ name: true }).safeParse(body.data);
   if (!parsed.success) return json({ ok: false, error: "Check the batch name.", fields: zodFieldErrors(parsed.error) }, 400);
   const peers = await getStore().listBatches(current.learnerType);

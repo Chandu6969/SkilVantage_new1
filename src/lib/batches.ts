@@ -8,6 +8,7 @@ export const STARTER_BATCHES: TrainingBatch[] = [
     learnerType: "student",
     sort: 1,
     createdAt: "2026-11-16T00:00:00.000Z",
+    groupLink: "",
   },
   {
     id: "SVB-WISE",
@@ -16,6 +17,7 @@ export const STARTER_BATCHES: TrainingBatch[] = [
     learnerType: "student",
     sort: 2,
     createdAt: "2026-11-16T00:00:00.000Z",
+    groupLink: "",
   },
 ];
 
@@ -106,6 +108,22 @@ export function callHref(phone: string) {
   if (digits.length === 10) return `tel:+91${digits}`;
   if (digits.length >= 8 && digits.length <= 15) return `tel:+${digits}`;
   return null;
+}
+
+export function groupHref(link: string) {
+  const value = link.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.hostname !== "chat.whatsapp.com" || url.pathname.length < 2) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function groupMessage(template: string) {
+  return template.replaceAll("{name}", "everyone").trim();
 }
 
 export function whatsAppHref(phone: string, text: string) {

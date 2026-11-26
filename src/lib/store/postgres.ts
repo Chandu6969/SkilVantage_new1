@@ -101,6 +101,7 @@ CREATE INDEX IF NOT EXISTS desk_items_kind_idx ON desk_items (kind, batch_id);
 CREATE TABLE IF NOT EXISTS retired_batches (
   id TEXT PRIMARY KEY
 );
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS group_link TEXT NOT NULL DEFAULT '';
 `;
 
 const globalPool = globalThis as unknown as { skilVantagePool?: Pool };
@@ -115,6 +116,7 @@ function pool() {
 
 export class PostgresStore implements LeadStore {
   kind = "postgres" as const;
+  readonly storeVersion = 2;
   private ready: Promise<void> | null = null;
 
   private init() {
@@ -388,7 +390,7 @@ export class PostgresStore implements LeadStore {
     }
   }
 
-  private mapBatch(row: { id: string; name: string; label: string; learner_type: LearnerType; sort: number; created_at: Date | string }): TrainingBatch {
+  private mapBatch(row: { id: string; name: string; label: string; learner_type: LearnerType; sort: number; created_at: Date | string; group_link?: string }): TrainingBatch {
     return {
       id: row.id,
       name: row.name,
@@ -396,6 +398,7 @@ export class PostgresStore implements LeadStore {
       learnerType: row.learner_type,
       sort: row.sort,
       createdAt: new Date(row.created_at).toISOString(),
+      groupLink: row.group_link || "",
     };
   }
 
@@ -456,6 +459,7 @@ export class PostgresStore implements LeadStore {
       learnerType: input.learnerType,
       sort,
       createdAt: new Date().toISOString(),
+      groupLink: "",
     };
     await pool().query(
       `INSERT INTO batches (id, name, label, learner_type, sort, created_at) VALUES ($1,$2,$3,$4,$5,$6)`,
@@ -464,9 +468,13 @@ export class PostgresStore implements LeadStore {
     return batch;
   }
 
-  async updateBatch(id: string, patch: { name: string }) {
+  async updateBatch(id: string, patch: { name?: string; groupLink?: string }) {
     await this.init();
-    const result = await pool().query("UPDATE batches SET name = $2 WHERE id = $1 RETURNING *", [id, patch.name.trim()]);
+    const current = await pool().query("SELECT * FROM batches WHERE id = $1", [id]);
+    if (!current.rows[0]) return null;
+    const name = patch.name !== undefined ? patch.name.trim() : current.rows[0].name;
+    const groupLink = patch.groupLink !== undefined ? patch.groupLink.trim() : current.rows[0].group_link || "";
+    const result = await pool().query("UPDATE batches SET name = $2, group_link = $3 WHERE id = $1 RETURNING *", [id, name, groupLink]);
     return result.rows[0] ? this.mapBatch(result.rows[0]) : null;
   }
 

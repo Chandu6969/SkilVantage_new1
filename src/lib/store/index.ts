@@ -12,15 +12,8 @@ function createStore() {
 }
 
 export function getStore() {
-  const current = globalStore.skilVantageStore;
-  if (
-    current &&
-    typeof current.clearAttendance === "function" &&
-    typeof current.deleteFee === "function" &&
-    typeof current.reopenFacultyPay === "function" &&
-    typeof current.listMessageTemplates === "function" &&
-    typeof current.saveMessageTemplates === "function"
-  ) return current;
+  const current = globalStore.skilVantageStore as (LeadStore & { storeVersion?: number }) | undefined;
+  if (current?.storeVersion === 2) return current;
   const created = createStore();
   globalStore.skilVantageStore = created;
   return created;

@@ -187,6 +187,9 @@ test("student batches start with SASI and WISE and keep an added person", async 
   assert.equal((await store.listFacultyDays()).some((item) => item.teacherId === "SVQ-TEST01"), false);
   assert.equal((await store.listFacultyPays()).some((item) => item.teacherId === "SVQ-TEST01"), false);
   assert.equal(await store.deleteFaculty("SVQ-MISSING"), false);
+  const linked = await store.updateBatch(batches[0]!.id, { groupLink: "https://chat.whatsapp.com/AbCdEf123" });
+  assert.equal(linked?.groupLink, "https://chat.whatsapp.com/AbCdEf123");
+  assert.equal((await store.getBatch(batches[0]!.id))?.groupLink, "https://chat.whatsapp.com/AbCdEf123");
   const renamed = await store.updateBatch(batches[0]!.id, { name: "SASI Morning" });
   assert.equal(renamed?.name, "SASI Morning");
   await store.updateBatch(batches[0]!.id, { name: "SASI" });
