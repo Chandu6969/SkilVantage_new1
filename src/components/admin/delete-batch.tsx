@@ -27,7 +27,7 @@ export function DeleteBatch({ id, name, count, back, light = false }: { id: stri
 
   return (
     <span className="inline-flex flex-col items-end gap-1">
-      <button type="button" disabled={pending} onClick={() => void remove()} className={`rounded-full border px-3 py-1.5 text-sm font-medium disabled:opacity-60 ${light ? "border-rose-300/50 text-rose-100" : "border-rose-400/70 text-rose-700"}`}>
+      <button type="button" disabled={pending} onClick={() => void remove()} className={`inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium disabled:opacity-60 ${light ? "border-rose-200 bg-white text-rose-700" : "border-rose-400/70 text-rose-700"}`}>
         {pending ? "Deleting…" : "Delete"}
       </button>
       {error ? <span className="text-xs text-rose-700">{error}</span> : null}

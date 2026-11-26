@@ -22,8 +22,8 @@ export function BatchLink({ batch, count, noun }: { batch: TrainingBatch; count:
         <span className="mt-1 block text-sm text-white/85">{people}</span>
       </Link>
       <span className="flex shrink-0 flex-col items-end gap-2">
-        <Link href={`/admin/batches/${batch.id}`} className="rounded-full bg-white/20 px-3 py-1.5 text-sm text-white">Open</Link>
-        <BatchRename batch={batch} tone="rgb(255 255 255 / 0.22)" />
+        <Link href={`/admin/batches/${batch.id}`} className="inline-flex h-9 items-center rounded-full bg-white px-3 text-sm font-medium" style={{ color: look.from }}>Open</Link>
+        <BatchRename batch={batch} tone="#ffffff" ink={look.from} />
         <DeleteBatch id={batch.id} name={batch.name} count={count} back={batch.learnerType === "student" ? "/admin/students" : "/admin/professionals"} light />
       </span>
     </article>

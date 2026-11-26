@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { TrainingBatch } from "@/lib/types";
 
-export function BatchRename({ batch, tone }: { batch: TrainingBatch; tone: string }) {
+export function BatchRename({ batch, tone, ink = "#ffffff" }: { batch: TrainingBatch; tone: string; ink?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(batch.name);
@@ -32,7 +32,7 @@ export function BatchRename({ batch, tone }: { batch: TrainingBatch; tone: strin
 
   if (!open) {
     return (
-      <button type="button" onClick={() => { setName(batch.name); setOpen(true); }} className="h-9 rounded-full px-3 text-sm font-medium text-white" style={{ background: tone }}>
+      <button type="button" onClick={() => { setName(batch.name); setOpen(true); }} className="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium" style={{ background: tone, color: ink }}>
         Edit
       </button>
     );
@@ -43,7 +43,7 @@ export function BatchRename({ batch, tone }: { batch: TrainingBatch; tone: strin
       <input value={name} onChange={(event) => setName(event.target.value)} aria-label="Batch name" className="h-10 rounded-xl border border-black/10 bg-white px-3 text-sm text-[#14211c]" />
       {error ? <p className="text-xs text-red-700">{error}</p> : null}
       <span className="flex gap-2">
-        <button type="submit" disabled={pending} className="h-9 rounded-full px-3 text-sm font-medium text-white disabled:opacity-60" style={{ background: tone }}>{pending ? "Saving…" : "Save"}</button>
+        <button type="submit" disabled={pending} className="h-9 rounded-full px-3 text-sm font-medium disabled:opacity-60" style={{ background: tone, color: ink }}>{pending ? "Saving…" : "Save"}</button>
         <button type="button" onClick={() => setOpen(false)} className="h-9 rounded-full bg-white/80 px-3 text-sm">Cancel</button>
       </span>
     </form>
