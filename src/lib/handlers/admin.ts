@@ -54,6 +54,7 @@ export async function postLogin(req: Request) {
     body.data && typeof body.data === "object" && "password" in body.data
       ? String((body.data as { password?: unknown }).password || "")
       : "";
+  const remember = Boolean(body.data && typeof body.data === "object" && (body.data as { remember?: unknown }).remember === true);
   const role = roleForPassword(password);
   if (!role) {
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -61,7 +62,7 @@ export async function postLogin(req: Request) {
   }
   try {
     const session = await getStore().createSession(role);
-    return json({ ok: true, role }, 200, { "Set-Cookie": sessionCookie(session.token) });
+    return json({ ok: true, role }, 200, { "Set-Cookie": sessionCookie(session.token, remember) });
   } catch {
     return json({ ok: false, error: "Sign-in could not be saved. Try again." }, 503);
   }

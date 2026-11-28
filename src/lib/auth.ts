@@ -26,9 +26,10 @@ export async function currentSession() {
   return getStore().getSession(token);
 }
 
-export function sessionCookie(token: string) {
+export function sessionCookie(token: string, remember = false) {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return `sv_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 12}${secure}`;
+  const maxAge = remember ? 60 * 60 * 24 * 30 : 60 * 60 * 12;
+  return `sv_session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
 export function clearSessionCookie() {
