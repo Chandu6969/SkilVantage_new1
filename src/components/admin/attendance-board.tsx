@@ -8,7 +8,6 @@ import { avatarColor, displayPhone, initials } from "@/lib/batches";
 import { todayIST } from "@/lib/dates";
 import type { AttendanceMark, BatchMember, ClassDayStatus, LearnerType, TrainingBatch } from "@/lib/types";
 
-const PAGE_SIZE = 6;
 
 type Audience = "all" | LearnerType;
 type Cell = ClassDayStatus | "off" | "open";
@@ -90,7 +89,6 @@ export function AttendanceBoard({
   const [audience, setAudience] = useState<Audience>(opened?.learnerType || "all");
   const [batchId, setBatchId] = useState(opened?.id || "all");
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
   const [overrides, setOverrides] = useState<Record<string, Choice>>({});
   const [lastChange, setLastChange] = useState<{ member: BatchMember; iso: string; before: Choice; after: Choice } | null>(null);
   const [pending, setPending] = useState("");
@@ -158,27 +156,20 @@ export function AttendanceBoard({
     return tally;
   }, [days, lookup, roster, today]);
 
-  const pages = Math.max(1, Math.ceil(roster.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pages);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const slice = roster.slice(start, start + PAGE_SIZE);
 
   function chooseAudience(next: Audience) {
     setAudience(next);
-    setPage(1);
     if (next !== "all" && batchId !== "all" && batchOf.get(batchId)?.learnerType !== next) setBatchId("all");
   }
 
   function chooseMonth(next: string) {
     setMonth(next);
-    setPage(1);
     setDay((current) => (current.startsWith(next) ? current : `${next}-01`));
   }
 
   function chooseDate(iso: string) {
     setDay(iso);
     setMonth(iso.slice(0, 7));
-    setPage(1);
   }
 
   function moveDay(delta: number) {
@@ -186,7 +177,6 @@ export function AttendanceBoard({
     const next = new Date(Date.UTC(year, (monthPart || 1) - 1, (date || 1) + delta)).toISOString().slice(0, 10);
     setDay(next);
     setMonth(next.slice(0, 7));
-    setPage(1);
   }
 
   function openDay(iso: string) {
@@ -309,7 +299,7 @@ export function AttendanceBoard({
             Batch
             <select
               value={visibleBatches.some((batch) => batch.id === batchId) ? batchId : "all"}
-              onChange={(event) => { setBatchId(event.target.value); setPage(1); }}
+              onChange={(event) => setBatchId(event.target.value)}
               className="mt-1 h-10 w-full rounded-xl bg-[#232a3d] px-3 text-sm text-white outline-none"
               style={{ colorScheme: "dark" }}
             >
@@ -321,7 +311,7 @@ export function AttendanceBoard({
             Name
             <input
               value={query}
-              onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+              onChange={(event) => setQuery(event.target.value)}
               placeholder="Search a learner"
               className="mt-1 h-10 w-full rounded-xl bg-[#232a3d] px-3 text-sm text-white outline-none placeholder:text-[#7f8aa3]"
             />
@@ -375,15 +365,10 @@ export function AttendanceBoard({
               days={days}
               today={today}
               roster={roster}
-              slice={slice}
-              start={start}
-              pages={pages}
-              currentPage={currentPage}
               batchOf={batchOf}
               pending={pending}
               selected={day}
               cellOf={cellOf}
-              onPage={setPage}
               onMark={saveMark}
               onOpenDay={(iso) => { openDay(iso); setReport("daily"); }}
             />
@@ -775,34 +760,23 @@ function Detail({
   days,
   today,
   roster,
-  slice,
-  start,
-  pages,
-  currentPage,
   batchOf,
   pending,
   selected,
   cellOf,
-  onPage,
   onMark,
   onOpenDay,
 }: {
   days: ReturnType<typeof daysOf>;
   today: string;
   roster: BatchMember[];
-  slice: BatchMember[];
-  start: number;
-  pages: number;
-  currentPage: number;
   batchOf: Map<string, TrainingBatch>;
   pending: string;
   selected: string;
   cellOf: (memberId: string, iso: string, off: boolean) => Cell;
-  onPage: (page: number) => void;
   onMark: (member: BatchMember, iso: string, status: Choice) => void;
   onOpenDay: (iso: string) => void;
 }) {
-  const pageNumbers = pageWindow(currentPage, pages);
   return (
     <div className="mt-4 overflow-hidden rounded-2xl bg-[#1b2130]">
       <div className="max-h-[70vh] overflow-auto">
@@ -811,8 +785,7 @@ function Detail({
             <tr className="text-[#9aa6bd]">
               <th className="sticky top-0 left-0 z-30 box-border hidden w-12 min-w-12 bg-[#1b2130] px-3 py-3 text-left font-medium lg:table-cell">#</th>
               <th className="sticky top-0 left-0 z-30 box-border w-40 min-w-40 bg-[#1b2130] px-3 py-3 text-left font-medium shadow-[8px_0_12px_-10px_rgb(0_0_0/0.8)] lg:w-56 lg:min-w-56 lg:shadow-none lg:left-12">Learner</th>
-              <th className="sticky top-0 z-30 box-border hidden w-36 min-w-36 bg-[#1b2130] px-3 py-3 text-left font-medium lg:table-cell" style={{ left: 272 }}>Batch</th>
-              <th className="sticky top-0 z-30 box-border hidden w-28 min-w-28 bg-[#1b2130] px-3 py-3 text-left font-medium shadow-[8px_0_12px_-10px_rgb(0_0_0/0.8)] lg:table-cell" style={{ left: 416 }}>Status</th>
+              <th className="sticky top-0 z-30 box-border hidden w-36 min-w-36 bg-[#1b2130] px-3 py-3 text-left font-medium shadow-[8px_0_12px_-10px_rgb(0_0_0/0.8)] lg:table-cell" style={{ left: 272 }}>Batch</th>
               {days.map((day) => (
                 <th key={day.iso} className={`sticky top-0 z-20 w-12 px-1 py-1 text-center font-medium ${day.iso === selected ? "bg-[#4f6dff] text-white" : day.iso === today ? "bg-[#243056] text-white" : "bg-[#1b2130]"}`}>
                   <button type="button" onClick={() => onOpenDay(day.iso)} className="w-full rounded-lg py-1" aria-label={`Open ${day.iso} in the daily report`}>
@@ -824,11 +797,11 @@ function Detail({
             </tr>
           </thead>
           <tbody>
-            {slice.map((member, index) => {
+            {roster.map((member, index) => {
               const batch = batchOf.get(member.batchId);
               return (
                 <tr key={member.id} className="group">
-                  <td className="sticky left-0 z-10 box-border hidden w-12 min-w-12 bg-[#1b2130] px-3 py-3 text-[#9aa6bd] group-hover:bg-[#232a3d] lg:table-cell">{start + index + 1}</td>
+                  <td className="sticky left-0 z-10 box-border hidden w-12 min-w-12 bg-[#1b2130] px-3 py-3 text-[#9aa6bd] group-hover:bg-[#232a3d] lg:table-cell">{index + 1}</td>
                   <td className="sticky left-0 z-10 box-border w-40 min-w-40 max-w-40 bg-[#1b2130] px-3 py-2.5 shadow-[8px_0_12px_-10px_rgb(0_0_0/0.8)] group-hover:bg-[#232a3d] lg:w-56 lg:min-w-56 lg:max-w-56 lg:shadow-none lg:left-12">
                     <Link href={`/admin/people/${member.id}`} className="flex items-center gap-2.5">
                       <span className="grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-semibold" style={{ background: avatarColor(member.fullName) }}>{initials(member.fullName)}</span>
@@ -838,11 +811,8 @@ function Detail({
                       </span>
                     </Link>
                   </td>
-                  <td className="sticky z-10 box-border hidden w-36 min-w-36 bg-[#1b2130] px-3 py-3 group-hover:bg-[#232a3d] lg:table-cell" style={{ left: 272 }}>
+                  <td className="sticky z-10 box-border hidden w-36 min-w-36 bg-[#1b2130] px-3 py-3 shadow-[8px_0_12px_-10px_rgb(0_0_0/0.8)] group-hover:bg-[#232a3d] lg:table-cell" style={{ left: 272 }}>
                     <span className="text-xs tracking-wide text-[#d5dced] uppercase">{batch?.name || "Batch"}</span>
-                  </td>
-                  <td className="sticky z-10 box-border hidden w-28 min-w-28 bg-[#1b2130] px-3 py-3 shadow-[8px_0_12px_-10px_rgb(0_0_0/0.8)] group-hover:bg-[#232a3d] lg:table-cell" style={{ left: 416 }}>
-                    <span className="inline-flex rounded-full border border-emerald-400/40 bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">Active</span>
                   </td>
                   {days.map((day) => {
                     const cell = cellOf(member.id, day.iso, day.off);
@@ -879,34 +849,14 @@ function Detail({
             })}
           </tbody>
         </table>
-        {slice.length === 0 ? <p className="px-4 py-8 text-sm text-[#c5cde0]">No learners match this filter.</p> : null}
+        {roster.length === 0 ? <p className="px-4 py-8 text-sm text-[#c5cde0]">No learners match this filter.</p> : null}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 px-4 py-3 text-sm text-[#9aa6bd]">
-        <p>Showing {roster.length === 0 ? 0 : start + 1}–{Math.min(start + PAGE_SIZE, roster.length)} of {roster.length}</p>
-        <div className="flex items-center gap-1">
-          <button type="button" disabled={currentPage === 1} onClick={() => onPage(currentPage - 1)} className="grid size-8 place-items-center rounded-lg hover:bg-white/10 disabled:opacity-30">
-            <ChevronLeft className="size-4" />
-          </button>
-          {pageNumbers.map((item, index) => (
-            <span key={`${item}-${index}`} className="contents">
-              {index > 0 && item - pageNumbers[index - 1]! > 1 ? <span className="px-1">…</span> : null}
-              <button type="button" onClick={() => onPage(item)} className={`grid size-8 place-items-center rounded-lg text-xs ${item === currentPage ? "bg-[#4f6dff] text-white" : "hover:bg-white/10"}`}>{item}</button>
-            </span>
-          ))}
-          <button type="button" disabled={currentPage === pages} onClick={() => onPage(currentPage + 1)} className="grid size-8 place-items-center rounded-lg hover:bg-white/10 disabled:opacity-30">
-            <ChevronRight className="size-4" />
-          </button>
-        </div>
-      </div>
+      <p className="border-t border-white/8 px-4 py-3 text-sm text-[#9aa6bd]">{roster.length} {roster.length === 1 ? "learner" : "learners"} · scroll down to see everyone</p>
       <p className="px-4 pb-3 text-xs text-[#7f8aa3]">Click a date to open that day in the daily report. Click a circle and choose present, absent, leave, late join, holiday, or not marked.</p>
     </div>
   );
 }
 
-function pageWindow(current: number, total: number) {
-  const pages = new Set<number>([1, total, current - 1, current, current + 1]);
-  return [...pages].filter((page) => page >= 1 && page <= total).sort((a, b) => a - b);
-}
 
 function LegendCard() {
   const items = [
