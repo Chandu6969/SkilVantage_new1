@@ -72,6 +72,7 @@ export function DeskShell({ role, children }: { role: string; children: React.Re
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={false}
                 onClick={() => setOpen(false)}
                 className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm ${active ? "bg-[#14967c] text-white" : "text-white/75 hover:bg-white/5 hover:text-white"}`}
               >

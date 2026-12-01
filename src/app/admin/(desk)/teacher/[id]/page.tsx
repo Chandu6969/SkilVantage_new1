@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { TeacherDetail } from "@/components/admin/teacher-detail";
-import { NewTeacherScreen } from "@/app/admin/(desk)/teacher/new/page";
+import { NewTeacherScreen } from "@/components/admin/new-teacher-screen";
 import { getStore } from "@/lib/store";
 import { MongoStore } from "@/lib/store/mongo";
 
