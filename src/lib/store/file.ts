@@ -48,7 +48,7 @@ export class FileStore implements LeadStore {
     return path.join(this.dir(), "store.json");
   }
 
-  private async locked<T>(fn: () => Promise<T>) {
+  protected async locked<T>(fn: () => Promise<T>) {
     const run = this.queue.then(fn, fn);
     this.queue = run.then(
       () => undefined,

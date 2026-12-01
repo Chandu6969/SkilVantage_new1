@@ -1,5 +1,6 @@
 import { Binary, MongoClient } from "mongodb";
 import { FileStore } from "@/lib/store/file";
+import type { Registration } from "@/lib/types";
 
 const lists = [
   "registrations",
@@ -71,6 +72,38 @@ function withoutId(doc: MongoDoc) {
 
 export class MongoStore extends FileStore {
   kind = "mongo" as const;
+
+  protected async findRows(name: ListName | "files", filter: Record<string, unknown> = {}) {
+    return collection(name).find(filter).toArray();
+  }
+
+  protected async deleteRows(name: ListName | "files", filter: Record<string, unknown>) {
+    const result = await collection(name).deleteMany(filter);
+    return result.deletedCount;
+  }
+
+  protected invalidate() {
+    version += 1;
+    globalMongo.skilVantageMongoCache = undefined;
+  }
+
+  override async listRegistrations(): Promise<Registration[]> {
+    const docs = await this.findRows("registrations");
+    return docs.map((doc) => withoutId(doc) as unknown as Registration);
+  }
+
+  override async deleteRegistration(id: string) {
+    return this.locked(async () => {
+      const current = (await this.findRows("registrations", { _id: id }))[0];
+      if (!current) return false;
+      await this.deleteRows("registrations", { _id: id });
+      await this.deleteRows("followups", { registrationId: id });
+      const resumeId = typeof current.resumeFileId === "string" ? current.resumeFileId : "";
+      if (resumeId) await this.deleteRows("files", { _id: resumeId });
+      this.invalidate();
+      return true;
+    });
+  }
 
   protected async loadRaw() {
     const seen = version;

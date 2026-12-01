@@ -111,6 +111,54 @@ test("registrations persist on the server and are not only kept in the browser",
     assert.deepEqual(all.map((item) => item.id), [record.id]);
     assert.equal(all.some((item) => item.sample || item.id === "SVS-MEERA2"), false);
     assert.equal(again.kind, "file");
+    const other = registrationFromInput(
+      studentSchema.parse({
+        ...input,
+        fullName: "Nihal Rao",
+        email: "nihal@example.com",
+        phone: "9876509999",
+      }),
+      { id: "SVR-NIHAL01", name: "nihal.pdf" },
+    );
+    await again.insertRegistration(other);
+    await again.saveFile(
+      { id: "SVR-NIHAL01", filename: "nihal.pdf", mime: "application/pdf", size: 4, createdAt: other.createdAt },
+      Buffer.from("%PDF"),
+    );
+    await again.insertFollowUp({
+      id: "SVF-NIHAL1",
+      registrationId: other.id,
+      name: other.fullName,
+      phone: other.phone,
+      course: other.program,
+      followUpDate: "2026-12-02",
+      counsellor: "Career team",
+      status: "Pending",
+      notes: "Call back",
+      createdAt: other.createdAt,
+      sheetsSynced: false,
+    });
+    await again.insertFollowUp({
+      id: "SVF-ASHA01",
+      registrationId: record.id,
+      name: record.fullName,
+      phone: record.phone,
+      course: record.program,
+      followUpDate: "2026-12-03",
+      counsellor: "Career team",
+      status: "Pending",
+      notes: "Keep",
+      createdAt: record.createdAt,
+      sheetsSynced: false,
+    });
+    assert.equal(await again.deleteRegistration(other.id), true);
+    const remaining = await again.listRegistrations();
+    assert.deepEqual(remaining.map((item) => item.id), [record.id]);
+    assert.equal(await again.getRegistration(other.id), null);
+    assert.equal(await again.getFile("SVR-NIHAL01"), null);
+    const followups = await again.listFollowUps();
+    assert.deepEqual(followups.map((item) => item.registrationId), [record.id]);
+    assert.equal(await again.deleteRegistration(other.id), false);
   } finally {
     if (previous === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previous;
