@@ -37,14 +37,6 @@ const markName: Record<ClassDayStatus, string> = {
   holiday: "holiday",
 };
 
-// A click on a circle moves present → absent → leave → late join → not marked, so a wrong mark can be cleared.
-function nextMark(current: Cell): Choice {
-  if (current === "present") return "absent";
-  if (current === "absent") return "leave";
-  if (current === "leave") return "late";
-  if (current === "late") return "";
-  return "present";
-}
 
 function shiftMonth(key: string, delta: number) {
   const [year, month] = key.split("-").map(Number);
@@ -392,7 +384,7 @@ export function AttendanceBoard({
               selected={day}
               cellOf={cellOf}
               onPage={setPage}
-              onToggle={(member, iso, current) => saveMark(member, iso, nextMark(current))}
+              onMark={saveMark}
               onOpenDay={(iso) => { openDay(iso); setReport("daily"); }}
             />
           </>
@@ -792,7 +784,7 @@ function Detail({
   selected,
   cellOf,
   onPage,
-  onToggle,
+  onMark,
   onOpenDay,
 }: {
   days: ReturnType<typeof daysOf>;
@@ -807,7 +799,7 @@ function Detail({
   selected: string;
   cellOf: (memberId: string, iso: string, off: boolean) => Cell;
   onPage: (page: number) => void;
-  onToggle: (member: BatchMember, iso: string, current: Cell) => void;
+  onMark: (member: BatchMember, iso: string, status: Choice) => void;
   onOpenDay: (iso: string) => void;
 }) {
   const pageNumbers = pageWindow(currentPage, pages);
@@ -858,15 +850,27 @@ function Detail({
                     const key = `${member.id}|${day.iso}`;
                     return (
                       <td key={day.iso} className={`px-1 py-2 text-center ${day.iso === selected ? "bg-[#4f6dff]/25" : day.iso === today ? "bg-[#243056]/80 group-hover:bg-[#2a3864]" : "group-hover:bg-[#232a3d]"}`}>
-                        <button
-                          type="button"
-                          disabled={pending === key}
-                          onClick={() => onToggle(member, day.iso, cell)}
-                          aria-label={`${member.fullName} ${day.iso} ${look.label === "—" ? "not marked" : look.label}`}
-                          className={`inline-grid h-7 min-w-7 place-items-center rounded-full px-1 text-[10px] font-bold disabled:opacity-50 ${look.className}`}
-                        >
+                        <span className={`relative inline-grid h-7 min-w-7 place-items-center rounded-full px-1 text-[10px] font-bold focus-within:ring-2 focus-within:ring-[#4f6dff] ${pending === key ? "opacity-50" : ""} ${look.className}`}>
                           {look.label}
-                        </button>
+                          <select
+                            aria-label={`Attendance for ${member.fullName} on ${day.iso}`}
+                            disabled={pending === key}
+                            value={asMark(cell === "off" || cell === "open" ? undefined : cell)}
+                            onChange={(event) => {
+                              const next = event.target.value;
+                              if (next === "" || next === "present" || next === "absent" || next === "leave" || next === "late" || next === "holiday") onMark(member, day.iso, next);
+                            }}
+                            className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full opacity-0"
+                            style={{ colorScheme: "dark" }}
+                          >
+                            <option value="">Not marked</option>
+                            <option value="present">Present</option>
+                            <option value="absent">Absent</option>
+                            <option value="leave">Leave</option>
+                            <option value="late">Late join</option>
+                            <option value="holiday">Holiday</option>
+                          </select>
+                        </span>
                       </td>
                     );
                   })}
@@ -894,7 +898,7 @@ function Detail({
           </button>
         </div>
       </div>
-      <p className="px-4 pb-3 text-xs text-[#7f8aa3]">Click a date to open that day in the daily report. Click a circle to move through present, absent, leave, late join, and back to not marked.</p>
+      <p className="px-4 pb-3 text-xs text-[#7f8aa3]">Click a date to open that day in the daily report. Click a circle and choose present, absent, leave, late join, holiday, or not marked.</p>
     </div>
   );
 }
