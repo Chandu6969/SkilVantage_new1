@@ -58,8 +58,8 @@ export function PersonBoard({
     { label: "Reviewed", value: assignments.filter((item) => item.status === "reviewed").length, color: tones.reviewed },
   ];
 
-  async function mark(status: ClassDayStatus) {
-    setPending(status);
+  async function mark(status: ClassDayStatus | "") {
+    setPending(status || "clear");
     setError("");
     const response = await fetch("/api/v1/admin/attendance", {
       method: "POST",
@@ -161,6 +161,9 @@ export function PersonBoard({
             <button type="button" disabled={pending !== ""} onClick={() => mark("absent")} className="h-10 rounded-xl px-3 text-sm font-medium" style={{ background: todayMark === "absent" ? "#ffe4e6" : "rgb(255 255 255 / 0.16)", color: todayMark === "absent" ? "#9f1239" : "white" }}>Absent</button>
             <button type="button" disabled={pending !== ""} onClick={() => mark("leave")} className="h-10 rounded-xl px-3 text-sm font-medium" style={{ background: todayMark === "leave" ? "#fef3c7" : "rgb(255 255 255 / 0.16)", color: todayMark === "leave" ? "#92400e" : "white" }}>Leave</button>
             <button type="button" disabled={pending !== ""} onClick={() => mark("late")} className="h-10 rounded-xl px-3 text-sm font-medium" style={{ background: todayMark === "late" ? "#f3e8ff" : "rgb(255 255 255 / 0.16)", color: todayMark === "late" ? "#6b21a8" : "white" }}>Late join</button>
+            {todayMark ? (
+              <button type="button" disabled={pending !== ""} onClick={() => mark("")} className="h-10 rounded-xl border border-white/40 px-3 text-sm font-medium text-white">Clear mark</button>
+            ) : null}
             <button type="button" disabled={pending !== ""} onClick={() => mark("holiday")} className="h-10 rounded-xl px-3 text-sm font-medium" style={{ background: todayMark === "holiday" ? "#e0f2fe" : "rgb(255 255 255 / 0.16)", color: todayMark === "holiday" ? "#075985" : "white" }}>Holiday</button>
           </div>
         </div>

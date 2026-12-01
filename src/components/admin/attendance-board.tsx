@@ -27,11 +27,22 @@ function asMark(status: ClassDayStatus | undefined): ClassDayStatus | "" {
   return status === "present" || status === "absent" || status === "leave" || status === "late" || status === "holiday" ? status : "";
 }
 
-function nextMark(current: Cell): ClassDayStatus {
+type Choice = ClassDayStatus | "";
+
+const markName: Record<ClassDayStatus, string> = {
+  present: "present",
+  absent: "absent",
+  leave: "on leave",
+  late: "late join",
+  holiday: "holiday",
+};
+
+// A click on a circle moves present → absent → leave → late join → not marked, so a wrong mark can be cleared.
+function nextMark(current: Cell): Choice {
   if (current === "present") return "absent";
   if (current === "absent") return "leave";
   if (current === "leave") return "late";
-  if (current === "late") return "present";
+  if (current === "late") return "";
   return "present";
 }
 
@@ -88,7 +99,8 @@ export function AttendanceBoard({
   const [batchId, setBatchId] = useState(opened?.id || "all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
-  const [overrides, setOverrides] = useState<Record<string, ClassDayStatus>>({});
+  const [overrides, setOverrides] = useState<Record<string, Choice>>({});
+  const [lastChange, setLastChange] = useState<{ member: BatchMember; iso: string; before: Choice; after: Choice } | null>(null);
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const [report, setReport] = useState<"daily" | "monthly">("daily");
@@ -107,7 +119,9 @@ export function AttendanceBoard({
       if (mark.date.startsWith(month)) map.set(`${mark.memberId}|${mark.date}`, mark.status);
     }
     for (const [key, status] of Object.entries(overrides)) {
-      if (key.includes(`|${month}`)) map.set(key, status);
+      if (!key.includes(`|${month}`)) continue;
+      if (status) map.set(key, status);
+      else map.delete(key);
     }
     return map;
   }, [marks, month, overrides]);
@@ -189,8 +203,10 @@ export function AttendanceBoard({
     document.getElementById("daily-attendance")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  async function saveMark(member: BatchMember, iso: string, status: ClassDayStatus) {
+  async function saveMark(member: BatchMember, iso: string, status: Choice, undoing = false) {
     const key = `${member.id}|${iso}`;
+    const before = asMark(lookup.get(key));
+    if (before === status) return;
     setPending(key);
     setError("");
     setOverrides((currentMarks) => ({ ...currentMarks, [key]: status }));
@@ -210,6 +226,7 @@ export function AttendanceBoard({
       setError(data.error || "Could not save attendance.");
       return;
     }
+    setLastChange(undoing ? null : { member, iso, before, after: status });
     router.refresh();
   }
 
@@ -320,6 +337,24 @@ export function AttendanceBoard({
         </div>
 
         {error ? <p className="mt-3 text-sm text-rose-300">{error}</p> : null}
+        {lastChange ? (
+          <div role="status" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-[#232a3d] px-4 py-2.5 text-sm text-[#d5dced]">
+            <span className="min-w-0 flex-1">
+              {lastChange.member.fullName} on {shortDay(lastChange.iso)}: {lastChange.after ? `marked ${markName[lastChange.after]}` : "mark cleared"}
+            </span>
+            <button
+              type="button"
+              disabled={pending !== ""}
+              onClick={() => void saveMark(lastChange.member, lastChange.iso, lastChange.before, true)}
+              className="h-8 rounded-lg bg-[#4f6dff] px-3 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              Undo
+            </button>
+            <button type="button" aria-label="Dismiss" onClick={() => setLastChange(null)} className="h-8 rounded-lg px-2 text-xs text-[#9aa6bd] hover:bg-white/10">
+              Dismiss
+            </button>
+          </div>
+        ) : null}
 
         {report === "daily" ? (
           <DailyReport
@@ -570,7 +605,7 @@ function DailyReport({
   statusOf: (memberId: string) => ClassDayStatus | "";
   onPrevious: () => void;
   onNext: () => void;
-  onMark: (member: BatchMember, iso: string, status: ClassDayStatus) => void;
+  onMark: (member: BatchMember, iso: string, status: Choice) => void;
   onHoliday: () => void;
 }) {
   const present = roster.filter((member) => statusOf(member.id) === "present").length;
@@ -629,12 +664,12 @@ function DailyReport({
                 value={status}
                 onChange={(event) => {
                   const next = event.target.value;
-                  if (next === "present" || next === "absent" || next === "leave" || next === "late") onMark(member, day, next);
+                  if (next === "" || next === "present" || next === "absent" || next === "leave" || next === "late") onMark(member, day, next);
                 }}
                 className="h-9 rounded-xl bg-[#141824] px-3 text-sm text-white outline-none"
                 style={{ colorScheme: "dark" }}
               >
-                <option value="">Mark</option>
+                <option value="">{status ? "Clear mark" : "Mark"}</option>
                 <option value="present">Present</option>
                 <option value="absent">Absent</option>
                 <option value="leave">Leave</option>
@@ -859,7 +894,7 @@ function Detail({
           </button>
         </div>
       </div>
-      <p className="px-4 pb-3 text-xs text-[#7f8aa3]">Click a date to open that day in the daily report. Click a circle to move through present, absent, leave, and late join.</p>
+      <p className="px-4 pb-3 text-xs text-[#7f8aa3]">Click a date to open that day in the daily report. Click a circle to move through present, absent, leave, late join, and back to not marked.</p>
     </div>
   );
 }
