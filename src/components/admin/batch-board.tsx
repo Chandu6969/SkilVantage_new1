@@ -200,7 +200,7 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
     event.preventDefault();
     setSaving(true);
     setError("");
-    const response = await fetch(`/api/v1/admin/batches/${form.batchId || batch.id}/members`, {
+    const response = await fetch(`/api/v1/admin/batches/${batch.id}/members`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ fullName: form.fullName, phone: form.phone, email: "", note: form.branch }),
@@ -276,12 +276,9 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
         />
         {showForm ? (
           <form onSubmit={addPerson} className="mt-4 grid gap-3 rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] p-3">
-            <p className="text-sm font-medium">Add {noun} details</p>
+            <p className="text-sm font-medium">Add {noun} details to {batch.name}</p>
             <input required value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} placeholder="Full name" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3" />
             <input required value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="Phone number" inputMode="tel" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3" />
-            <select required value={form.batchId} onChange={(event) => setForm({ ...form, batchId: event.target.value })} aria-label="Batch" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3">
-              {batches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
             <select value={form.branch} onChange={(event) => setForm({ ...form, branch: event.target.value })} aria-label="Branch" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3">
               <option value="">Choose branch</option>
               {branchOptions(form.branch).map((name) => <option key={name} value={name}>{name}</option>)}
