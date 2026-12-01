@@ -7,8 +7,10 @@ import {
   adminConfigured,
   clearSessionCookie,
   roleForPassword,
+  readSignedSession,
   sessionCookie,
   sessionFromRequest,
+  signSession,
 } from "@/lib/auth";
 import { assertSameOrigin, clientIp, json, rateLimit, readJson } from "@/lib/security";
 import { getStore } from "@/lib/store";
@@ -60,19 +62,24 @@ export async function postLogin(req: Request) {
     await new Promise((resolve) => setTimeout(resolve, 250));
     return json({ ok: false, error: "That password is not correct." }, 401);
   }
-  try {
-    const session = await getStore().createSession(role);
-    return json({ ok: true, role }, 200, { "Set-Cookie": sessionCookie(session.token, remember) });
-  } catch {
-    return json({ ok: false, error: "Sign-in could not be saved. Try again." }, 503);
-  }
+  const session = signSession(role, remember);
+  return json({ ok: true, role }, 200, { "Set-Cookie": sessionCookie(session.token, remember) });
 }
 
 export async function postLogout(req: Request) {
   if (!assertSameOrigin(req)) return json({ ok: false, error: "Sign-out was refused." }, 403);
   const token = req.headers.get("cookie") || "";
   const match = token.split(";").map((part) => part.trim()).find((part) => part.startsWith("sv_session="));
-  if (match) await getStore().deleteSession(decodeURIComponent(match.slice("sv_session=".length)));
+  if (match) {
+    const value = decodeURIComponent(match.slice("sv_session=".length));
+    if (!readSignedSession(value)) {
+      try {
+        await getStore().deleteSession(value);
+      } catch {
+        /* The cookie is cleared even when the desk file cannot be updated. */
+      }
+    }
+  }
   return json({ ok: true }, 200, { "Set-Cookie": clearSessionCookie() });
 }
 
