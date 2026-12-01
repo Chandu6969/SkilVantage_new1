@@ -15,17 +15,25 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             window.__svBurst = true;
             var greens = ["#bbf7d0", "#4ade80", "#16a34a", "#047857", "#d1fae5"];
             var last = 0;
+            function option(target) {
+              var hit = target.closest("a, button, summary, [role='button']");
+              if (hit) return hit;
+              var label = target.closest("label");
+              if (label && label.querySelector("input[type='checkbox'], input[type='radio']")) return label;
+              return null;
+            }
             function onDown(event) {
               if (event.button && event.button !== 0) return;
               var target = event.target;
               if (!target || !target.closest || !target.closest(".sv-canvas")) return;
               if (target.closest("input, textarea, select, option")) return;
+              var hit = option(target);
+              if (!hit) return;
               var now = Date.now();
               if (now - last < 280) return;
               last = now;
               var x = event.clientX || window.innerWidth / 2;
               var y = event.clientY || window.innerHeight / 2;
-              var hit = target.closest("a, button, label, summary, [role='button'], .sv-color-card");
               if (hit) {
                 hit.classList.remove("sv-green-hit");
                 void hit.offsetWidth;
@@ -58,7 +66,6 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
               setTimeout(function () { splash.remove(); burst.remove(); }, 1000);
             }
             document.addEventListener("pointerdown", onDown, true);
-            document.addEventListener("click", onDown, true);
           })();
         `}</Script>
         <SiteHeader />

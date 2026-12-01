@@ -9,18 +9,26 @@ export function ClickBurst() {
     flag.__svDeskBurst = true;
     const greens = ["#bbf7d0", "#4ade80", "#16a34a", "#047857", "#d1fae5"];
     let last = 0;
+    function option(target: HTMLElement) {
+      const hit = target.closest("a, button, summary, [role='button']");
+      if (hit) return hit;
+      const label = target.closest("label");
+      if (label?.querySelector("input[type='checkbox'], input[type='radio']")) return label;
+      return null;
+    }
     function onDown(event: Event) {
       const pointer = event as PointerEvent;
       if (pointer.button && pointer.button !== 0) return;
       const target = pointer.target as HTMLElement | null;
       if (!target?.closest?.(".desk")) return;
       if (target.closest("input, textarea, select, option")) return;
+      const hit = option(target);
+      if (!hit) return;
       const now = Date.now();
       if (now - last < 280) return;
       last = now;
       const x = pointer.clientX || window.innerWidth / 2;
       const y = pointer.clientY || window.innerHeight / 2;
-      const hit = target.closest("a, button, label, summary, [role='button']");
       if (hit) {
         hit.classList.remove("sv-green-hit");
         void (hit as HTMLElement).offsetWidth;
@@ -56,7 +64,6 @@ export function ClickBurst() {
       }, 1000);
     }
     document.addEventListener("pointerdown", onDown, true);
-    document.addEventListener("click", onDown, true);
   }, []);
   return null;
 }
