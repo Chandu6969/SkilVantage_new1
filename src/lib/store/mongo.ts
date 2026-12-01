@@ -1,4 +1,5 @@
 import { Binary, MongoClient } from "mongodb";
+import { emptyCashBook } from "@/lib/cash-book";
 import { FileStore } from "@/lib/store/file";
 import type { Registration } from "@/lib/types";
 
@@ -70,8 +71,29 @@ function withoutId(doc: MongoDoc) {
   return row;
 }
 
+function sameJson(left: unknown, right: unknown) {
+  return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+}
+
+function withoutData(row: Row) {
+  const copy = { ...row };
+  delete copy.data;
+  delete copy._id;
+  return copy;
+}
+
+function cacheJson(body: unknown) {
+  const clone = JSON.parse(JSON.stringify(body)) as { files?: Row[] };
+  if (Array.isArray(clone.files)) {
+    for (const file of clone.files) delete file.data;
+  }
+  return JSON.stringify(clone);
+}
+
 export class MongoStore extends FileStore {
   kind = "mongo" as const;
+  private flight: Promise<string | null> | null = null;
+  private flightVersion = -1;
 
   protected async findRows(name: ListName | "files", filter: Record<string, unknown> = {}) {
     return collection(name).find(filter).toArray();
@@ -105,26 +127,86 @@ export class MongoStore extends FileStore {
     });
   }
 
+  protected async putDocs(name: ListName, docs: MongoDoc[]) {
+    if (!docs.length) return;
+    await collection(name).bulkWrite(docs.map((doc) => ({
+      replaceOne: { filter: { _id: doc._id }, replacement: doc, upsert: true },
+    })), { ordered: false });
+  }
+
+  protected async removeIds(name: ListName | "files", ids: string[]) {
+    if (!ids.length) return;
+    await collection(name).deleteMany({ _id: { $in: ids } });
+  }
+
+  protected async putSetting(id: "meta" | "cashBook", doc: Row) {
+    const clean = { ...doc };
+    delete clean._id;
+    await collection("settings").replaceOne({ _id: id }, { _id: id, ...clean }, { upsert: true });
+  }
+
+  protected async readFile(id: string) {
+    return collection("files").findOne({ _id: id });
+  }
+
+  protected async writeFile(id: string, meta: Row, data: Buffer | null) {
+    const clean = { ...meta };
+    delete clean._id;
+    delete clean.data;
+    const table = collection("files");
+    if (data) {
+      await table.replaceOne({ _id: id }, { ...clean, _id: id, data }, { upsert: true });
+      return;
+    }
+    await table.updateOne({ _id: id }, { $set: { ...clean, _id: id } }, { upsert: true });
+  }
+
+  override async getFile(id: string) {
+    const doc = await this.readFile(id);
+    if (!doc) return null;
+    const row = withoutId(doc);
+    const data = Buffer.from(asBuffer(doc.data));
+    return {
+      id: String(row.id || id),
+      filename: String(row.filename || "file"),
+      mime: String(row.mime || "application/octet-stream"),
+      size: Number(row.size || data.length),
+      createdAt: String(row.createdAt || new Date(0).toISOString()),
+      data,
+    };
+  }
+
   protected async loadRaw() {
     const seen = version;
     const cached = globalMongo.skilVantageMongoCache;
     if (cached && cached.version === seen) return cached.json;
-    const json = await this.fetchAll();
+    if (!this.flight || this.flightVersion !== seen) {
+      this.flightVersion = seen;
+      const run = this.fetchAll();
+      this.flight = run;
+      void run.finally(() => {
+        if (this.flight === run) this.flight = null;
+      });
+    }
+    const json = await this.flight;
     if (version === seen) globalMongo.skilVantageMongoCache = { version, json };
-    return globalMongo.skilVantageMongoCache?.version === version ? globalMongo.skilVantageMongoCache.json : json;
+    const current = globalMongo.skilVantageMongoCache;
+    if (current && current.version === version) return current.json;
+    return json;
   }
 
-  private async fetchAll() {
+  protected async fetchAll() {
     const [rows, settings, files, legacy] = await Promise.all([
       Promise.all(lists.map((name) => collection(name).find().toArray())),
       collection("settings").find().toArray(),
-      collection("files").find().toArray(),
+      collection("files").find({}, { projection: { data: 0 } }).toArray(),
       collection("desk").findOne({ _id: "store" }),
     ]);
     if (rows.every((docs) => docs.length === 0) && settings.length === 0) {
       if (legacy?.body && typeof legacy.body === "object") {
         await this.saveRaw(legacy.body as Parameters<FileStore["saveRaw"]>[0]);
-        return JSON.stringify(legacy.body);
+        await collection("desk").deleteOne({ _id: "store" });
+        return cacheJson(legacy.body);
       }
       return null;
     }
@@ -135,11 +217,9 @@ export class MongoStore extends FileStore {
     const meta = settings.find((doc) => doc._id === "meta");
     const cashBook = settings.find((doc) => doc._id === "cashBook");
     body.meta = meta ? withoutId(meta) : {};
-    body.cashBook = cashBook ? withoutId(cashBook) : undefined;
-    body.files = files.map((file) => ({
-      ...withoutId(file),
-      data: asBuffer(file.data).toString("base64"),
-    }));
+    body.cashBook = cashBook ? withoutId(cashBook) : emptyCashBook();
+    body.files = files.map((file) => withoutData(withoutId(file)));
+    if (legacy) await collection("desk").deleteOne({ _id: "store" });
     return JSON.stringify(body);
   }
 
@@ -148,39 +228,69 @@ export class MongoStore extends FileStore {
     const previous: Record<string, unknown> | null = globalMongo.skilVantageMongoCache?.json
       ? JSON.parse(globalMongo.skilVantageMongoCache.json) as Record<string, unknown>
       : null;
-    const changed = (name: keyof typeof record) => !previous || JSON.stringify(previous[name] ?? null) !== JSON.stringify(record[name] ?? null);
     for (const name of lists) {
-      if (!changed(name)) continue;
-      const rows = Array.isArray(record[name]) ? (record[name] as Row[]) : [];
-      const table = collection(name);
-      const ids = rows.map((row) => keyFor(name, row));
-      if (rows.length) {
-        await table.bulkWrite(rows.map((row) => {
-          const _id = keyFor(name, row);
-          return { replaceOne: { filter: { _id }, replacement: { ...row, _id }, upsert: true } };
-        }));
-      }
-      await table.deleteMany({ _id: { $nin: ids } });
+      const next = Array.isArray(record[name]) ? record[name] as Row[] : [];
+      const prev = previous && Array.isArray(previous[name]) ? previous[name] as Row[] : null;
+      await this.syncList(name, previous ? prev ?? [] : null, next);
     }
-    if (changed("meta")) await collection("settings").replaceOne({ _id: "meta" }, { _id: "meta", ...(record.meta as Row) }, { upsert: true });
-    if (changed("cashBook")) await collection("settings").replaceOne({ _id: "cashBook" }, { _id: "cashBook", ...(record.cashBook as Row) }, { upsert: true });
-    const files = Array.isArray(record.files) ? (record.files as Row[]) : [];
-    if (!changed("files")) {
-      version += 1;
-      globalMongo.skilVantageMongoCache = { version, json: JSON.stringify(body) };
+    const nextMeta = (record.meta || {}) as Row;
+    const prevMeta = (previous?.meta || {}) as Row;
+    if (!sameJson(prevMeta, nextMeta) && Object.keys(nextMeta).length) await this.putSetting("meta", nextMeta);
+    const nextBook = (record.cashBook || emptyCashBook()) as Row;
+    const prevBook = previous ? (previous.cashBook || emptyCashBook()) as Row : null;
+    if (!sameJson(prevBook, nextBook) && !(prevBook === null && sameJson(nextBook, emptyCashBook()))) {
+      await this.putSetting("cashBook", nextBook);
+    }
+    const nextFiles = Array.isArray(record.files) ? record.files as Row[] : [];
+    const prevFiles = previous && Array.isArray(previous.files) ? previous.files as Row[] : null;
+    await this.syncFiles(previous ? prevFiles ?? [] : null, nextFiles);
+    version += 1;
+    globalMongo.skilVantageMongoCache = { version, json: cacheJson(body) };
+  }
+
+  private async syncList(name: ListName, prev: Row[] | null, next: Row[]) {
+    if (!prev) {
+      if (!next.length) return;
+      await this.putDocs(name, next.map((row) => ({ ...row, _id: keyFor(name, row) })));
       return;
     }
-    const fileIds = files.map((file) => String(file.id || "")).filter(Boolean);
-    const fileTable = collection("files");
-    await fileTable.deleteMany(fileIds.length ? { _id: { $nin: fileIds } } : {});
-    for (const file of files) {
-      if (!file.id) continue;
-      const data = typeof file.data === "string" ? Buffer.from(file.data, "base64") : Buffer.alloc(0);
-      const { data: _data, ...meta } = file;
-      await fileTable.replaceOne({ _id: String(file.id) }, { ...meta, _id: String(file.id), data }, { upsert: true });
+    if (sameJson(prev, next)) return;
+    const prevBy = new Map(prev.map((row) => [keyFor(name, row), row]));
+    const keep = new Set<string>();
+    const changed: MongoDoc[] = [];
+    for (const row of next) {
+      const _id = keyFor(name, row);
+      keep.add(_id);
+      const before = prevBy.get(_id);
+      if (!before || !sameJson(before, row)) changed.push({ ...row, _id });
+      prevBy.delete(_id);
     }
-    await collection("desk").deleteMany({});
-    version += 1;
-    globalMongo.skilVantageMongoCache = { version, json: JSON.stringify(body) };
+    await this.putDocs(name, changed);
+    await this.removeIds(name, [...prevBy.keys()]);
+  }
+
+  private async syncFiles(prev: Row[] | null, next: Row[]) {
+    if (!prev) {
+      for (const file of next) {
+        const id = String(file.id || "");
+        if (!id || typeof file.data !== "string") continue;
+        await this.writeFile(id, withoutData(file), Buffer.from(file.data, "base64"));
+      }
+      return;
+    }
+    if (sameJson(prev.map(withoutData), next.map(withoutData)) && next.every((file) => typeof file.data !== "string")) return;
+    const prevBy = new Map(prev.map((file) => [String(file.id || ""), file]));
+    const keep = new Set<string>();
+    for (const file of next) {
+      const id = String(file.id || "");
+      if (!id) continue;
+      keep.add(id);
+      const before = prevBy.get(id);
+      const meta = withoutData(file);
+      const metaChanged = !before || !sameJson(withoutData(before), meta);
+      if (typeof file.data === "string") await this.writeFile(id, meta, Buffer.from(file.data, "base64"));
+      else if (metaChanged) await this.writeFile(id, meta, null);
+    }
+    await this.removeIds("files", [...prevBy.keys()].filter((id) => id && !keep.has(id)));
   }
 }
