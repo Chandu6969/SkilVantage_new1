@@ -5,7 +5,6 @@ import { STARTER_BATCHES, messageTemplatesFrom, ordinalLabel, type MessageTempla
 import { classPay } from "@/lib/faculty";
 import { assignmentId, batchId, facultyPayId } from "@/lib/ids";
 import { hashToken } from "@/lib/security";
-import { buildSeed } from "@/lib/store/seed";
 import type { LeadStore } from "@/lib/store/types";
 import { emptyCashBook } from "@/lib/cash-book";
 import type { AnalyticsEvent, AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Enquiry, Faculty, FacultyDay, FacultyPay, FeePayment, FollowUp, LearnerType, Registration, RemovedLearner, Session, StoredFile, TeacherNote, TrainingBatch } from "@/lib/types";
@@ -76,16 +75,7 @@ export class FileStore implements LeadStore {
 
   private async read(): Promise<FileBody> {
     const raw = await this.loadRaw();
-    if (raw == null) {
-      const seeded = emptyBody();
-      const seed = buildSeed();
-      seeded.registrations = seed.registrations;
-      seeded.enquiries = seed.enquiries;
-      seeded.followups = seed.followups;
-      seeded.events = seed.events;
-      await this.write(seeded);
-      return seeded;
-    }
+    if (raw == null) return emptyBody();
     const parsed = JSON.parse(raw) as FileBody;
     parsed.meta ||= {};
     parsed.registrations ||= [];

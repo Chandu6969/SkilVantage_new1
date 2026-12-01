@@ -24,7 +24,7 @@ Every registration and enquiry is sent to `/api/v1` and saved on the server. Not
 - If neither is set, records are stored in a private `data/` file on the server. That folder is not committed.
 - If Google Sheets credentials are set, each new registration, enquiry, and follow-up is also copied into a private spreadsheet. The database remains the source of truth if the sheet is unavailable.
 
-Sample records are loaded into an empty store so the career-team desk is not blank. They are labeled sample and drop out of the counts after the first real registration.
+An empty store stays empty. Sample people are not inserted when the database has no registrations.
 
 ## Career-team desk
 

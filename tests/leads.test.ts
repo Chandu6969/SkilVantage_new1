@@ -104,9 +104,12 @@ test("registrations persist on the server and are not only kept in the browser",
     storeModule.resetStoreForTests();
     const again = storeModule.getStore();
     const saved = await again.getRegistration(record.id);
+    const all = await again.listRegistrations();
     assert.ok(saved);
     assert.equal(saved?.email, "asha@example.com");
     assert.equal(saved?.sample, false);
+    assert.deepEqual(all.map((item) => item.id), [record.id]);
+    assert.equal(all.some((item) => item.sample || item.id === "SVS-MEERA2"), false);
     assert.equal(again.kind, "file");
   } finally {
     if (previous === undefined) delete process.env.DATABASE_URL;

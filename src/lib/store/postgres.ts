@@ -4,7 +4,6 @@ import { STARTER_BATCHES, messageTemplatesFrom, ordinalLabel, type MessageTempla
 import { classPay } from "@/lib/faculty";
 import { assignmentId, batchId, facultyPayId } from "@/lib/ids";
 import { hashToken } from "@/lib/security";
-import { buildSeed } from "@/lib/store/seed";
 import type { LeadStore } from "@/lib/store/types";
 import { emptyCashBook } from "@/lib/cash-book";
 import type { AnalyticsEvent, AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Enquiry, Faculty, FacultyDay, FacultyPay, FeePayment, FollowUp, LearnerType, Registration, RemovedLearner, Session, StoredFile, TeacherNote, TrainingBatch } from "@/lib/types";
@@ -123,14 +122,6 @@ export class PostgresStore implements LeadStore {
     if (!this.ready) {
       this.ready = (async () => {
         await pool().query(SCHEMA);
-        const count = await pool().query<{ count: string }>("SELECT COUNT(*)::text AS count FROM registrations");
-        if (count.rows[0]?.count === "0") {
-          const seed = buildSeed();
-          for (const record of seed.registrations) await this.insertRegistration(record);
-          for (const record of seed.enquiries) await this.insertEnquiry(record);
-          for (const record of seed.followups) await this.insertFollowUp(record);
-          for (const event of seed.events) await this.recordEvent(event);
-        }
       })().catch((error) => {
         this.ready = null;
         throw error;
