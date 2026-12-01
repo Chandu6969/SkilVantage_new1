@@ -648,6 +648,16 @@ export class PostgresStore implements LeadStore {
     return item;
   }
 
+  async deleteAssignments(batchId: string, dueOn: string, title?: string) {
+    await this.init();
+    const doomed = (await this.listAssignments(batchId))
+      .filter((item) => item.dueOn === dueOn && (title === undefined || item.title === title))
+      .map((item) => item.id);
+    if (!doomed.length) return 0;
+    await pool().query("DELETE FROM desk_items WHERE kind = 'assignment' AND id = ANY($1::text[])", [doomed]);
+    return doomed.length;
+  }
+
   async syncAssignments(batchId: string) {
     await this.init();
     const members = await this.listMembers(batchId);

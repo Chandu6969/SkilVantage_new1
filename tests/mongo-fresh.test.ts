@@ -83,3 +83,34 @@ test("a change made by another server copy shows up once the short snapshot wind
     Date.now = realNow;
   }
 });
+
+test("clearing a day's assignment removes only that batch, day, and title", async () => {
+  const removed: string[] = [];
+  const row = (id: string, batchId: string, title: string, dueOn: string) => ({ id, batchId, memberId: `M-${id}`, title, dueOn, status: "pending", createdAt: "2026-12-01T00:00:00.000Z" });
+  const assignments = [
+    row("A1", "SASI", "SQL practice set", "2026-12-02"),
+    row("A2", "SASI", "SQL practice set", "2026-12-02"),
+    row("A3", "SASI", "Pandas quiz", "2026-12-02"),
+    row("A4", "SASI", "SQL practice set", "2026-12-03"),
+    row("A5", "WISE", "SQL practice set", "2026-12-02"),
+  ];
+  class Probe extends MongoStore {
+    protected async fetchAll() {
+      return desk({ assignments });
+    }
+    protected async putDocs() {}
+    protected async removeIds(name: string, ids: string[]) {
+      if (ids.length) removed.push(`${name}:${ids.sort().join(",")}`);
+    }
+    protected async putSetting() {}
+    protected async writeFile() {}
+  }
+  const store = new Probe();
+  store.reload();
+  assert.equal(await store.deleteAssignments("SASI", "2026-12-02", "SQL practice set"), 2);
+  assert.deepEqual(removed, ["assignments:A1,A2"]);
+  assert.deepEqual((await store.listAssignments()).map((item) => item.id).sort(), ["A3", "A4", "A5"]);
+  assert.equal(await store.deleteAssignments("SASI", "2026-12-02"), 1);
+  assert.deepEqual(removed.at(-1), "assignments:A3");
+  assert.equal(await store.deleteAssignments("SASI", "2026-12-09"), 0);
+});

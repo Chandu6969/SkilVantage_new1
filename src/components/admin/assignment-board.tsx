@@ -14,6 +14,17 @@ function monthTitle(key: string) {
   if (!year || !month) return key;
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 }
+function shiftDay(iso: string, delta: number) {
+  const [year, month, date] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year || 1970, (month || 1) - 1, (date || 1) + delta)).toISOString().slice(0, 10);
+}
+
+function dayTitle(iso: string) {
+  const [year, month, date] = iso.split("-").map(Number);
+  if (!year || !month || !date) return iso;
+  return new Date(Date.UTC(year, month - 1, date)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
 const tones: Record<AssignmentProgress, string> = { pending: "#f97316", submitted: "#3b82f6", reviewed: "#10b981" };
 
 export function AssignmentBoard({ batches, members, items }: { batches: TrainingBatch[]; members: BatchMember[]; items: ClassAssignment[] }) {
@@ -160,14 +171,46 @@ function AssignmentDesk({
   onSubmit: (event: React.FormEvent) => void;
   onStatus: (id: string, status: AssignmentProgress) => void;
 }) {
+  const router = useRouter();
   const theme = audienceTheme[audience];
   const selected = batchId || batches[0]?.id || "";
-  const focusDay = dueOn || todayIST();
+  const [focusDay, setFocusDay] = useState(dueOn || todayIST());
   const [span, setSpan] = useState<"daily" | "monthly">("daily");
   const [month, setMonth] = useState(focusDay.slice(0, 7));
+  const [clearing, setClearing] = useState("");
+  const [clearError, setClearError] = useState("");
+  const nameOf = (memberId: string) => members.find((member) => member.id === memberId)?.fullName || "Learner";
   const rows = items
     .filter((item) => item.batchId === selected && (span === "monthly" ? item.dueOn.startsWith(month) : item.dueOn === focusDay))
-    .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title));
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title) || nameOf(a.memberId).localeCompare(nameOf(b.memberId)));
+  const dayTitles = [...rows.reduce((map, item) => map.set(item.title, (map.get(item.title) || 0) + 1), new Map<string, number>())];
+
+  async function clearDay(title?: string) {
+    const what = title ? `"${title}"` : `all ${dayTitles.length} assignments`;
+    if (!window.confirm(`Remove ${what} due ${dayTitle(focusDay)} for every learner in this batch? Their pending, submitted, and reviewed marks go too.`)) return;
+    setClearing(title ?? "*");
+    setClearError("");
+    const response = await fetch("/api/v1/admin/assignments", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ batchId: selected, dueOn: focusDay, title }),
+    });
+    const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    setClearing("");
+    if (!response.ok || !data.ok) {
+      setClearError(data.error || "Could not clear the assignments.");
+      return;
+    }
+    router.refresh();
+  }
+
+  function give(event: React.FormEvent) {
+    onSubmit(event);
+    if (dueOn) {
+      setFocusDay(dueOn);
+      setMonth(dueOn.slice(0, 7));
+    }
+  }
   const printHref = span === "monthly"
     ? `/admin/print?section=assignments&batch=${selected}&month=${month}&span=monthly`
     : `/admin/print?section=assignments&batch=${selected}&date=${focusDay}&span=daily`;
@@ -199,6 +242,23 @@ function AssignmentDesk({
             <option value="daily">Daily</option>
             <option value="monthly">Monthly</option>
           </select>
+          {span === "daily" ? (
+            <span className="flex items-center gap-1">
+              <button type="button" aria-label="Previous day" onClick={() => setFocusDay(shiftDay(focusDay, -1))} className="h-10 rounded-xl bg-white/15 px-3 text-sm">‹</button>
+              <input
+                type="date"
+                aria-label="Assignment day"
+                value={focusDay}
+                onChange={(event) => event.target.value && setFocusDay(event.target.value)}
+                className="h-10 rounded-xl bg-white/15 px-3 text-sm text-white outline-none"
+                style={{ colorScheme: "dark" }}
+              />
+              <button type="button" aria-label="Next day" onClick={() => setFocusDay(shiftDay(focusDay, 1))} className="h-10 rounded-xl bg-white/15 px-3 text-sm">›</button>
+              {focusDay !== todayIST() ? (
+                <button type="button" onClick={() => setFocusDay(todayIST())} className="h-10 rounded-xl bg-white/15 px-3 text-sm">Today</button>
+              ) : null}
+            </span>
+          ) : null}
           {span === "monthly" ? (
             <input
               type="month"
@@ -222,7 +282,7 @@ function AssignmentDesk({
               <Ring slices={slices} />
               <Legend slices={slices} />
             </div>
-            <form onSubmit={onSubmit} className="grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-3">
+            <form onSubmit={give} className="grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-3">
               <label className="text-sm">Batch
                 <select value={selected} onChange={(event) => onBatch(event.target.value)} className={field}>
                   {batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.label} · {batch.name}</option>)}
@@ -234,11 +294,30 @@ function AssignmentDesk({
                 {pending === audience ? "Saving…" : "Give to this batch"}
               </button>
             </form>
-            <p className="text-sm">{span === "monthly" ? `Assignments in ${monthTitle(month)}` : `Assignments due ${focusDay}`}</p>
+            <p className="text-sm">{span === "monthly" ? `Assignments in ${monthTitle(month)}` : `Assignments due ${dayTitle(focusDay)}`}</p>
+            {span === "daily" && dayTitles.length ? (
+              <div className="grid gap-2 rounded-2xl bg-white/75 p-3 text-sm text-[#14211c]">
+                {dayTitles.map(([name, count]) => (
+                  <div key={name} className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 flex-1 font-medium">{name} <span className="font-normal text-[#5d6f68]">· {count} {count === 1 ? "learner" : "learners"}</span></span>
+                    <button type="button" disabled={clearing !== ""} onClick={() => void clearDay(name)} className="h-9 rounded-xl px-3 text-xs font-medium text-[#9f1239] disabled:opacity-50" style={{ boxShadow: "inset 0 0 0 1px rgb(159 18 57 / 0.35)" }}>
+                      {clearing === name ? "Removing…" : "Remove"}
+                    </button>
+                  </div>
+                ))}
+                {dayTitles.length > 1 ? (
+                  <button type="button" disabled={clearing !== ""} onClick={() => void clearDay()} className="h-9 w-fit rounded-xl bg-[#9f1239] px-3 text-xs font-medium text-white disabled:opacity-50">
+                    {clearing === "*" ? "Clearing…" : "Clear all for this day"}
+                  </button>
+                ) : null}
+                {clearError ? <p className="text-xs text-[#9f1239]">{clearError}</p> : null}
+              </div>
+            ) : null}
             <ul className="grid gap-2">
-              {rows.map((item) => (
-                <li key={item.id} className="grid gap-2 rounded-2xl bg-white/80 px-3 py-3 sm:grid-cols-[1fr_1.2fr_auto] sm:items-center">
-                  <Link href={`/admin/people/${item.memberId}`} className="font-semibold hover:underline">{members.find((member) => member.id === item.memberId)?.fullName || "Learner"}</Link>
+              {rows.map((item, index) => (
+                <li key={item.id} className="grid gap-2 rounded-2xl bg-white/80 px-3 py-3 sm:grid-cols-[2.5rem_1fr_1.2fr_auto] sm:items-center">
+                  <span className="text-sm font-semibold text-[#5d6f68] tabular-nums">{index + 1}.</span>
+                  <Link href={`/admin/people/${item.memberId}`} className="font-semibold hover:underline">{nameOf(item.memberId)}</Link>
                   <span className="text-sm">{item.title} · due {item.dueOn}</span>
                   <span className="flex flex-wrap gap-1">
                     {(["pending", "submitted", "reviewed"] as const).map((status) => {

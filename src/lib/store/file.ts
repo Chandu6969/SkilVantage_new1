@@ -486,6 +486,19 @@ export class FileStore implements LeadStore {
     });
   }
 
+  async deleteAssignments(batchId: string, dueOn: string, title?: string) {
+    return this.locked(async () => {
+      const body = await this.read();
+      const before = body.assignments.length;
+      body.assignments = body.assignments.filter(
+        (item) => !(item.batchId === batchId && item.dueOn === dueOn && (title === undefined || item.title === title)),
+      );
+      const removed = before - body.assignments.length;
+      if (removed > 0) await this.write(body);
+      return removed;
+    });
+  }
+
   async syncAssignments(batchId: string) {
     await this.locked(async () => {
       const body = await this.read();

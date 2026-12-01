@@ -134,6 +134,21 @@ export async function postAssignment(req: Request) {
   return json({ ok: true }, 201);
 }
 
+export async function deleteAssignments(req: Request) {
+  const access = await guard(req);
+  if ("error" in access) return access.error;
+  const body = await readJson(req);
+  if (!body.ok || !body.data || typeof body.data !== "object") return json({ ok: false, error: "Choose the batch and the day to clear." }, 400);
+  const data = body.data as { batchId?: unknown; dueOn?: unknown; title?: unknown };
+  const batchId = String(data.batchId || "");
+  const dueOn = day(data.dueOn);
+  const title = typeof data.title === "string" && data.title.trim() ? data.title : undefined;
+  if (!batchId || !dueOn) return json({ ok: false, error: "Choose the batch and the day to clear." }, 400);
+  const removed = await getStore().deleteAssignments(batchId, dueOn, title);
+  if (!removed) return json({ ok: false, error: "No assignment was due on that day." }, 404);
+  return json({ ok: true, removed });
+}
+
 export async function patchAssignment(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const access = await guard(req);
   if ("error" in access) return access.error;

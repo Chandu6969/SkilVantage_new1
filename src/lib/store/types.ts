@@ -84,6 +84,8 @@ export interface LeadStore {
   addAssignment(item: ClassAssignment): Promise<void>;
   updateAssignment(id: string, status: ClassAssignment["status"]): Promise<ClassAssignment | null>;
   syncAssignments(batchId: string): Promise<void>;
+  /** Removes a batch's assignments due on one day: one title, or every title when none is given. Returns how many rows went. */
+  deleteAssignments(batchId: string, dueOn: string, title?: string): Promise<number>;
   listTeacherNotes(batchId?: string): Promise<TeacherNote[]>;
   addTeacherNote(note: TeacherNote): Promise<void>;
   listFaculty(): Promise<Faculty[]>;
