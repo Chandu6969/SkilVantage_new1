@@ -3,7 +3,7 @@ import { TeacherForm } from "@/components/admin/teacher-form";
 
 export const dynamic = "force-dynamic";
 
-export default function NewTeacherPage() {
+export function NewTeacherScreen() {
   return (
     <div className="grid gap-4">
       <Link href="/admin/teacher" className="text-sm text-[var(--desk-muted)] hover:underline">All teachers</Link>
@@ -15,4 +15,8 @@ export default function NewTeacherPage() {
       <TeacherForm />
     </div>
   );
+}
+
+export default function NewTeacherPage() {
+  return <NewTeacherScreen />;
 }

@@ -107,6 +107,12 @@ export class MongoStore extends FileStore {
   protected invalidate() {
     version += 1;
     globalMongo.skilVantageMongoCache = undefined;
+    this.flight = null;
+    this.flightVersion = -1;
+  }
+
+  reload() {
+    this.invalidate();
   }
 
   override async listRegistrations(): Promise<Registration[]> {

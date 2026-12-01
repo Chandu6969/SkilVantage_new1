@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyCashBook } from "../src/lib/cash-book";
 import { MongoStore } from "../src/lib/store/mongo";
-import type { BatchMember, FeePayment } from "../src/lib/types";
+import type { BatchMember, Faculty, FeePayment } from "../src/lib/types";
 
 type Doc = { _id: string; [key: string]: unknown };
 
@@ -137,4 +137,62 @@ test("adding a person writes that document and desk reads share one snapshot", a
   const kept = await store.getFile("SVR-ASHA");
   assert.equal(kept?.data.toString(), "%PDF");
   assert.equal(store.removed.length, 0);
+});
+
+test("saving a teacher writes that person and a stale snapshot can reload them", async () => {
+  const kiran: Faculty = {
+    id: "SVQ-KIRAN",
+    fullName: "Kiran Das",
+    phone: "9876504444",
+    email: "kiran@example.com",
+    course: "data-analyst",
+    rate: 350,
+    note: "",
+    createdAt: "2026-12-01T00:00:00.000Z",
+  };
+
+  class Probe extends MongoStore {
+    puts: { name: string; ids: string[] }[] = [];
+    snapshot = desk();
+
+    protected async fetchAll() {
+      return this.snapshot;
+    }
+
+    protected async putDocs(name: "teachers", docs: Doc[]) {
+      this.puts.push({ name, ids: docs.map((doc) => String(doc._id)) });
+    }
+
+    protected async removeIds() {
+      return;
+    }
+
+    protected async putSetting() {
+      return;
+    }
+
+    protected async writeFile() {
+      return;
+    }
+
+    protected async readFile() {
+      return null;
+    }
+  }
+
+  const store = new Probe();
+  store.reload();
+  await store.addFaculty(kiran);
+  assert.deepEqual(store.puts, [{ name: "teachers", ids: ["SVQ-KIRAN"] }]);
+  assert.equal((await store.listFaculty()).some((teacher) => teacher.fullName === "Kiran Das"), true);
+
+  store.snapshot = desk();
+  store.reload();
+  assert.equal((await store.listFaculty()).length, 0);
+  store.snapshot = desk({ teachers: [kiran] });
+  assert.equal((await store.listFaculty()).some((teacher) => teacher.id === "SVQ-KIRAN"), false);
+  store.reload();
+  const found = (await store.listFaculty()).find((teacher) => teacher.id === "SVQ-KIRAN");
+  assert.equal(found?.phone, "9876504444");
+  assert.equal(found?.course, "data-analyst");
 });
