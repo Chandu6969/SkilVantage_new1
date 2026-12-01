@@ -7,6 +7,7 @@ import { rupees } from "@/components/admin/desk-charts";
 import { MessageLibrary } from "@/components/admin/message-library";
 import { batchLook, callHref, displayPhone, groupMessage, initials, personalize, whatsAppHref } from "@/lib/batches";
 import type { MessageTemplate } from "@/lib/batches";
+import { programChoices } from "@/lib/palette";
 import type { AttendanceMark, BatchMember, ClassDayStatus, FeePayment, TrainingBatch } from "@/lib/types";
 
 type Filter = "all" | "unsent" | "absent";
@@ -281,7 +282,10 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
             <select required value={form.batchId} onChange={(event) => setForm({ ...form, batchId: event.target.value })} aria-label="Batch" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3">
               {batches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
-            <input value={form.branch} onChange={(event) => setForm({ ...form, branch: event.target.value })} placeholder="Branch" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3" />
+            <select value={form.branch} onChange={(event) => setForm({ ...form, branch: event.target.value })} aria-label="Branch" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3">
+              <option value="">Choose branch</option>
+              {branchOptions(form.branch).map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
             <button type="submit" disabled={saving} className="h-11 rounded-xl text-sm text-white disabled:opacity-60" style={{ background: look.from }}>{saving ? "Saving…" : `Save ${noun}`}</button>
           </form>
         ) : null}
@@ -296,7 +300,10 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
                 <p className="text-sm font-medium">Edit {member.fullName}</p>
                 <input required value={editForm.fullName} onChange={(event) => setEditForm({ ...editForm, fullName: event.target.value })} placeholder="Full name" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3" />
                 <input required value={editForm.phone} onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })} placeholder="Phone number" inputMode="tel" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3" />
-                <input value={editForm.note} onChange={(event) => setEditForm({ ...editForm, note: event.target.value })} placeholder="Branch" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3" />
+                <select value={editForm.note} onChange={(event) => setEditForm({ ...editForm, note: event.target.value })} aria-label="Branch" className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3">
+                  <option value="">Choose branch</option>
+                  {branchOptions(editForm.note).map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
                 <select value={editForm.batchId} onChange={(event) => setEditForm({ ...editForm, batchId: event.target.value })} className="h-11 rounded-xl border border-[var(--desk-line)] bg-transparent px-3">
                   {batches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
@@ -376,4 +383,11 @@ function PaymentLine({ fees, tone }: { fees: FeePayment[]; tone: string }) {
       <p className="mt-2 text-sm text-white/90">{rupees(latest.amount)} · {label}</p>
     </div>
   );
+}
+
+const BRANCHES: string[] = programChoices.map((choice) => choice.name);
+
+// A branch typed before the dropdown existed stays in the list so editing a person does not lose it.
+function branchOptions(current: string) {
+  return current && !BRANCHES.includes(current) ? [...BRANCHES, current] : BRANCHES;
 }
