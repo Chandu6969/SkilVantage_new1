@@ -35,7 +35,6 @@ export function AssignmentBoard({ batches, members, items }: { batches: Training
     professional: batches.find((batch) => batch.learnerType === "professional")?.id || "",
   });
   const [title, setTitle] = useState<Record<LearnerType, string>>({ student: "", professional: "" });
-  const [dueOn, setDueOn] = useState<Record<LearnerType, string>>({ student: todayIST(), professional: todayIST() });
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
 
@@ -49,14 +48,14 @@ export function AssignmentBoard({ batches, members, items }: { batches: Training
     };
   }
 
-  async function submit(event: React.FormEvent, audience: LearnerType) {
+  async function submit(event: React.FormEvent, audience: LearnerType, date: string) {
     event.preventDefault();
     setPending(audience);
     setError("");
     const response = await fetch("/api/v1/admin/assignments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ batchId: batchId[audience], title: title[audience], dueOn: dueOn[audience] }),
+      body: JSON.stringify({ batchId: batchId[audience], title: title[audience], dueOn: date }),
     });
     const data = (await response.json()) as { ok?: boolean; error?: string };
     setPending("");
@@ -126,13 +125,11 @@ export function AssignmentBoard({ batches, members, items }: { batches: Training
           items={items}
           batchId={batchId[focus]}
           title={title[focus]}
-          dueOn={dueOn[focus]}
           pending={pending}
           onBatch={(id) => setBatchId((current) => ({ ...current, [focus]: id }))}
           onTitle={(value) => setTitle((current) => ({ ...current, [focus]: value }))}
-          onDue={(value) => setDueOn((current) => ({ ...current, [focus]: value }))}
           onBack={() => setFocus("dashboard")}
-          onSubmit={(event) => submit(event, focus)}
+          onSubmit={(event, date) => submit(event, focus, date)}
           onStatus={setStatus}
         />
       )}
@@ -147,11 +144,9 @@ function AssignmentDesk({
   items,
   batchId,
   title,
-  dueOn,
   pending,
   onBatch,
   onTitle,
-  onDue,
   onBack,
   onSubmit,
   onStatus,
@@ -162,19 +157,17 @@ function AssignmentDesk({
   items: ClassAssignment[];
   batchId: string;
   title: string;
-  dueOn: string;
   pending: string;
   onBatch: (id: string) => void;
   onTitle: (value: string) => void;
-  onDue: (value: string) => void;
   onBack: () => void;
-  onSubmit: (event: React.FormEvent) => void;
+  onSubmit: (event: React.FormEvent, date: string) => void;
   onStatus: (id: string, status: AssignmentProgress) => void;
 }) {
   const router = useRouter();
   const theme = audienceTheme[audience];
   const selected = batchId || batches[0]?.id || "";
-  const [focusDay, setFocusDay] = useState(dueOn || todayIST());
+  const [focusDay, setFocusDay] = useState(todayIST());
   const [span, setSpan] = useState<"daily" | "monthly">("daily");
   const [month, setMonth] = useState(focusDay.slice(0, 7));
   const [clearing, setClearing] = useState("");
@@ -204,12 +197,9 @@ function AssignmentDesk({
     router.refresh();
   }
 
+  // The assignment is given on the day chosen in the calendar at the top.
   function give(event: React.FormEvent) {
-    onSubmit(event);
-    if (dueOn) {
-      setFocusDay(dueOn);
-      setMonth(dueOn.slice(0, 7));
-    }
+    onSubmit(event, focusDay);
   }
   const printHref = span === "monthly"
     ? `/admin/print?section=assignments&batch=${selected}&month=${month}&span=monthly`
@@ -282,18 +272,26 @@ function AssignmentDesk({
               <Ring slices={slices} />
               <Legend slices={slices} />
             </div>
-            <form onSubmit={give} className="grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-3">
+            {span === "monthly" ? (
+              <label className="grid gap-1 rounded-2xl bg-white/75 p-4 text-sm sm:w-1/2">Batch
+                <select value={selected} onChange={(event) => onBatch(event.target.value)} className={field}>
+                  {batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.label} · {batch.name}</option>)}
+                </select>
+                <span className="text-xs text-[#5d6f68]">Switch to Daily and pick a date to give a new assignment.</span>
+              </label>
+            ) : (
+            <form onSubmit={give} className="grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-2">
               <label className="text-sm">Batch
                 <select value={selected} onChange={(event) => onBatch(event.target.value)} className={field}>
                   {batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.label} · {batch.name}</option>)}
                 </select>
               </label>
               <label className="text-sm">Assignment<input value={title} onChange={(event) => onTitle(event.target.value)} placeholder="SQL practice set" className={field} /></label>
-              <label className="text-sm">Due<input type="date" value={dueOn} onChange={(event) => onDue(event.target.value)} className={field} /></label>
-              <button type="submit" disabled={pending === audience} className="h-11 rounded-xl text-sm font-medium text-white disabled:opacity-60 sm:col-span-3 sm:w-fit sm:px-5" style={{ background: theme.from }}>
-                {pending === audience ? "Saving…" : "Give to this batch"}
+              <button type="submit" disabled={pending === audience} className="h-11 rounded-xl text-sm font-medium text-white disabled:opacity-60 sm:col-span-2 sm:w-fit sm:px-5" style={{ background: theme.from }}>
+                {pending === audience ? "Saving…" : `Give to this batch for ${dayTitle(focusDay)}`}
               </button>
             </form>
+            )}
             <p className="text-sm">{span === "monthly" ? `Assignments in ${monthTitle(month)}` : `Assignments due ${dayTitle(focusDay)}`}</p>
             {span === "daily" && dayTitles.length ? (
               <div className="grid gap-2 rounded-2xl bg-white/75 p-3 text-sm text-[#14211c]">
@@ -318,7 +316,7 @@ function AssignmentDesk({
                 <li key={item.id} className="grid gap-2 rounded-2xl bg-white/80 px-3 py-3 sm:grid-cols-[2.5rem_1fr_1.2fr_auto] sm:items-center">
                   <span className="text-sm font-semibold text-[#5d6f68] tabular-nums">{index + 1}.</span>
                   <Link href={`/admin/people/${item.memberId}`} className="font-semibold hover:underline">{nameOf(item.memberId)}</Link>
-                  <span className="text-sm">{item.title} · due {item.dueOn}</span>
+                  <span className="text-sm">{span === "monthly" ? `${item.title} · ${dayTitle(item.dueOn)}` : item.title}</span>
                   <span className="flex flex-wrap gap-1">
                     {(["pending", "submitted", "reviewed"] as const).map((status) => {
                       const current = item.status === "submitted" || item.status === "reviewed" ? item.status : "pending";
