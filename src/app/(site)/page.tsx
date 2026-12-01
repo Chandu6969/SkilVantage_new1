@@ -37,10 +37,10 @@ export default function HomePage() {
               <Link href="/programs" className="inline-flex h-12 items-center justify-center rounded-full bg-[#12a36a] px-5 text-base text-white shadow-[0_10px_30px_rgb(18_163_106_/_0.28)]">
                 Explore Courses
               </Link>
-              <Link href="/register" className="inline-flex h-12 items-center justify-center rounded-full border border-white/80 bg-white/70 px-5 text-base text-[#123024] backdrop-blur">
+              <Link href="/register" className="inline-flex h-12 items-center justify-center rounded-full bg-[#12a36a] px-5 text-base text-white shadow-[0_10px_30px_rgb(18_163_106_/_0.28)]">
                 Register Now
               </Link>
-              <Link href="/contact?intent=counselling" className="inline-flex h-12 items-center justify-center px-2 text-base text-[#0f9f62] underline-offset-4 hover:underline">
+              <Link href="/contact?intent=counselling" className="inline-flex h-12 items-center justify-center rounded-full bg-[#12a36a] px-5 text-base text-white shadow-[0_10px_30px_rgb(18_163_106_/_0.28)]">
                 Talk to a Career Advisor
               </Link>
             </div>
