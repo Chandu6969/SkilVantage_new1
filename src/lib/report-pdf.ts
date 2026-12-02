@@ -141,7 +141,7 @@ function layout(report: ReportDocument) {
       const summaryRoom = Math.min(250, width * 0.4);
       commands.push(paint(hex("0f766e")), `0 ${headerBottom} ${width} ${height - headerBottom} re f`);
       commands.push("1 1 1 rg");
-      commands.push("BT", "/F2 8 Tf", `36 ${height - 24} Td`, "(SKILLVANTAGE  •  TEACHER MANAGEMENT) Tj", "ET");
+      commands.push("BT", "/F2 8 Tf", `36 ${height - 24} Td`, "(SKILVANTAGE  •  TEACHER MANAGEMENT) Tj", "ET");
       commands.push("BT", "/F2 13 Tf", `36 ${height - 46} Td`, `(${fit(report.title, 13, width - summaryRoom - 84)}) Tj`, "ET");
       const summary = fit(report.subtitle, 9, summaryRoom);
       const date = fit(`Date: ${report.signOff.issued}`, 8, summaryRoom);
@@ -152,7 +152,7 @@ function layout(report: ReportDocument) {
       const summaryRoom = Math.min(280, width * 0.42);
       commands.push(paint(tone.band), `0 ${headerBottom} ${width} ${height - headerBottom} re f`);
       commands.push("1 1 1 rg");
-      commands.push("BT", "/F2 16 Tf", `36 ${height - 26} Td`, "(SKILLVANTAGE) Tj", "ET");
+      commands.push("BT", "/F2 16 Tf", `36 ${height - 26} Td`, "(SKILVANTAGE) Tj", "ET");
       commands.push("BT", "/F1 8 Tf", `36 ${height - 40} Td`, "(LEARN   •   PRACTICE   •   GROW) Tj", "ET");
       commands.push("BT", "/F2 12 Tf", `36 ${height - 58} Td`, `(${fit(report.kicker, 12, width - summaryRoom - 84)}) Tj`, "ET");
       const summary = fit(`${report.title}  •  ${report.subtitle}`, 9, summaryRoom);
@@ -163,7 +163,7 @@ function layout(report: ReportDocument) {
       const headerBottom = height - 82;
       commands.push(paint(tone.band), `0 ${headerBottom} ${width} ${height - headerBottom} re f`);
       commands.push("1 1 1 rg");
-      commands.push("BT", "/F2 18 Tf", `36 ${height - 38} Td`, "(SKILLVANTAGE) Tj", "ET");
+      commands.push("BT", "/F2 18 Tf", `36 ${height - 38} Td`, "(SKILVANTAGE) Tj", "ET");
       commands.push("BT", "/F1 8 Tf", `36 ${height - 56} Td`, "(LEARN   •   PRACTICE   •   GROW) Tj", "ET");
       commands.push("BT", "/F2 13 Tf", `36 ${height - 74} Td`, `(${fit(report.kicker, 13, width - 72)}) Tj`, "ET");
     }

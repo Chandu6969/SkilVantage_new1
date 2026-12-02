@@ -24,7 +24,7 @@ export function ReportActions({ report, summary, fileName }: { report: ReportDoc
     const pdf = file();
     if (typeof navigator.share === "function" && navigator.canShare?.({ files: [pdf] })) {
       try {
-        await navigator.share({ files: [pdf], title: summary.split("\n")[0] || "Skillvantage", text: summary });
+        await navigator.share({ files: [pdf], title: summary.split("\n")[0] || "Skilvantage", text: summary });
         return;
       } catch {
         return;

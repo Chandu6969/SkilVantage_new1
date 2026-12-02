@@ -46,7 +46,7 @@ export function Letterhead({
         <header className="px-5 pt-5">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl bg-[#0f766e] px-5 py-4 text-white sm:px-6">
             <div>
-              <p className="text-[0.68rem] tracking-[0.18em]">SKILLVANTAGE • TEACHER MANAGEMENT</p>
+              <p className="text-[0.68rem] tracking-[0.18em]">SKILVANTAGE • TEACHER MANAGEMENT</p>
               <h1 className="mt-1 text-xl font-semibold">{report.title}</h1>
             </div>
             <div className="ml-auto text-right">
@@ -58,7 +58,7 @@ export function Letterhead({
       ) : (
         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-4 text-white" style={{ background: tone.band }}>
           <div>
-            <p className="text-base font-semibold tracking-[0.22em]">SKILLVANTAGE</p>
+            <p className="text-base font-semibold tracking-[0.22em]">SKILVANTAGE</p>
             <p className="mt-0.5 text-[0.62rem] tracking-[0.18em]">LEARN • PRACTICE • GROW</p>
             <h1 className="mt-1 text-lg font-semibold">{report.kicker}</h1>
           </div>
@@ -158,7 +158,7 @@ function PaymentSign({ issued, period }: { issued: string; period: string }) {
         <p className="text-xs text-[#3d4a57]">SkilVantage</p>
       </div>
       <div className="text-center">
-        <img src="/brand/skilvantage-stamp.png" alt="Skillvantage official paid stamp" className="mx-auto h-28 w-auto" />
+        <img src="/brand/skilvantage-stamp.png" alt="Skilvantage official paid stamp" className="mx-auto h-28 w-auto" />
         <p className="text-xs text-[#3d4a57]">Official stamp</p>
       </div>
       <div className="text-sm text-[#17211e] sm:text-right">

@@ -206,12 +206,12 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       signOff: { issued: longDay(issued), period },
       footer: "Skill Vantage • Teacher Management Record • Printed document",
     };
-    const fileName = `Skillvantage-Teacher-Payment-${chosen ? `${safeFile(chosen.fullName)}-` : ""}${period.replace(/\s+/g, "-")}.pdf`;
+    const fileName = `Skilvantage-Teacher-Payment-${chosen ? `${safeFile(chosen.fullName)}-` : ""}${period.replace(/\s+/g, "-")}.pdf`;
     return (
       <Letterhead
         report={report}
         back={chosen ? `/admin/teacher/${chosen.id}` : "/admin/teacher"}
-        summary={`Skillvantage teacher payment\n${period}\n${roster.map((teacher) => teacher.fullName).join(", ") || "No teacher"}\nTotal ${rupees(total)}`}
+        summary={`Skilvantage teacher payment\n${period}\n${roster.map((teacher) => teacher.fullName).join(", ") || "No teacher"}\nTotal ${rupees(total)}`}
         fileName={fileName}
       />
     );
@@ -242,14 +242,14 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         row.entry.party || row.entry.description || row.entry.category,
         rupees(row.entry.amount),
       ]),
-      footer: "Skillvantage • Cash and bank book • Opening balances are not income",
+      footer: "Skilvantage • Cash and bank book • Opening balances are not income",
     };
     return (
       <Letterhead
         report={report}
         back="/admin/cash"
-        summary={`Skillvantage cash book\nCash ${rupees(snapshot.cash)}\nBank ${rupees(snapshot.bank)}\nNet ${rupees(snapshot.net)}`}
-        fileName="Skillvantage-cash-book.pdf"
+        summary={`Skilvantage cash book\nCash ${rupees(snapshot.cash)}\nBank ${rupees(snapshot.bank)}\nNet ${rupees(snapshot.net)}`}
+        fileName="Skilvantage-cash-book.pdf"
       />
     );
   }
@@ -301,14 +301,14 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       tableHeading: "Daily register",
       columns,
       rows,
-      footer: "P = Present • A = Absent • L = Leave • LJ = Late join • H = Holiday • WO = Week off • Skillvantage • Monthly Attendance Report",
+      footer: "P = Present • A = Absent • L = Leave • LJ = Late join • H = Holiday • WO = Week off • Skilvantage • Monthly Attendance Report",
     };
     return (
       <Letterhead
         report={report}
         back="/admin/attendance"
-        summary={`Skillvantage monthly attendance\n${monthTitle(month)}\n${who}\nPresent ${tally.present}\nAbsent ${tally.absent}\nLeave ${tally.leave}\nLate join ${tally.late}\nHoliday ${tally.holiday}\nAttendance ${rate}`}
-        fileName={`Skillvantage-monthly-${month}${batch ? `-${safeFile(batch.name)}` : ""}.pdf`}
+        summary={`Skilvantage monthly attendance\n${monthTitle(month)}\n${who}\nPresent ${tally.present}\nAbsent ${tally.absent}\nLeave ${tally.leave}\nLate join ${tally.late}\nHoliday ${tally.holiday}\nAttendance ${rate}`}
+        fileName={`Skilvantage-monthly-${month}${batch ? `-${safeFile(batch.name)}` : ""}.pdf`}
       />
     );
   }
@@ -346,14 +346,14 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         visible.find((item) => item.id === member.batchId)?.name || "Batch",
         statusLabel(marks.find((mark) => mark.memberId === member.id)?.status),
       ]),
-      footer: "P = Present • A = Absent • L = Leave • LJ = Late join • H = Holiday • Skillvantage • Daily Attendance Report",
+      footer: "P = Present • A = Absent • L = Leave • LJ = Late join • H = Holiday • Skilvantage • Daily Attendance Report",
     };
     return (
       <Letterhead
         report={report}
         back="/admin/attendance"
-        summary={`Skillvantage daily attendance\n${dayStamp(date)}\nPresent ${present}\nAbsent ${absent}\nLeave ${leave}\nLate join ${late}\nHoliday ${holiday}\nAttendance ${rate}`}
-        fileName={`Skillvantage-daily-${date}.pdf`}
+        summary={`Skilvantage daily attendance\n${dayStamp(date)}\nPresent ${present}\nAbsent ${absent}\nLeave ${leave}\nLate join ${late}\nHoliday ${holiday}\nAttendance ${rate}`}
+        fileName={`Skilvantage-daily-${date}.pdf`}
       />
     );
   }
@@ -370,7 +370,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   const members = (await store.listMembers(batch.id)).sort((a, b) => a.fullName.localeCompare(b.fullName));
   const tone = toneOf(batch.learnerType);
   const audience = batch.learnerType === "professional" ? "Professionals" : "Students";
-  const fileName = `Skillvantage-${safeFile(batch.name)}-${date}.pdf`;
+  const fileName = `Skilvantage-${safeFile(batch.name)}-${date}.pdf`;
 
   if (section === "assignments") {
     const monthly = params.span === "monthly";
@@ -402,14 +402,14 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         dayStamp(item.dueOn),
         item.status[0]?.toUpperCase() + item.status.slice(1),
       ]),
-      footer: `Skillvantage • ${batch.name} • ${monthly ? "Monthly" : "Daily"} assignment report`,
+      footer: `Skilvantage • ${batch.name} • ${monthly ? "Monthly" : "Daily"} assignment report`,
     };
     return (
       <Letterhead
         report={report}
         back="/admin/assignments"
-        summary={`Skillvantage ${batch.name} assignments\n${period}\n${items.length} pieces of work`}
-        fileName={monthly ? `Skillvantage-${safeFile(batch.name)}-${monthKey}.pdf` : fileName}
+        summary={`Skilvantage ${batch.name} assignments\n${period}\n${items.length} pieces of work`}
+        fileName={monthly ? `Skilvantage-${safeFile(batch.name)}-${monthKey}.pdf` : fileName}
       />
     );
   }
@@ -444,13 +444,13 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       member.note || "—",
       statusLabel(marks.find((mark) => mark.memberId === member.id)?.status),
     ]),
-    footer: "P = Present • A = Absent • L = Leave • LJ = Late join • H = Holiday • Skillvantage • Daily Attendance Report",
+    footer: "P = Present • A = Absent • L = Leave • LJ = Late join • H = Holiday • Skilvantage • Daily Attendance Report",
   };
   return (
     <Letterhead
       report={report}
       back="/admin/attendance"
-      summary={`Skillvantage ${batch.name}\n${dayStamp(date)}\nPresent ${present}\nAbsent ${absent}\nLeave ${leave}\nLate join ${late}\nHoliday ${holiday}\nAttendance ${rate}`}
+      summary={`Skilvantage ${batch.name}\n${dayStamp(date)}\nPresent ${present}\nAbsent ${absent}\nLeave ${leave}\nLate join ${late}\nHoliday ${holiday}\nAttendance ${rate}`}
       fileName={fileName}
     />
   );

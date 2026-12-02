@@ -116,13 +116,8 @@ function Table({ head, rows, align }: { head: string[]; rows: ReactNode[][]; ali
 
 function LogoBadge() {
   return (
-    <span className="grid size-16 shrink-0 place-items-center rounded-full border-4 border-white/80 bg-white shadow">
-      <svg viewBox="0 0 32 32" className="size-7" aria-hidden="true">
-        <path d="M8 21.5 16 9.5l8 12" fill="none" stroke="#12a36a" strokeWidth="2.4" strokeLinejoin="round" />
-        <circle cx="16" cy="9.5" r="1.9" fill="#12a36a" />
-      </svg>
-      <span className="-mt-2 text-[0.5rem] font-bold text-[#0b5f5a]" style={serif}>Skillvantage</span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element -- a fixed brand mark that must also print
+    <img src="/brand/skilvantage-logo.png" alt="Skilvantage logo" width={64} height={64} className="size-16 shrink-0 rounded-full bg-white shadow" />
   );
 }
 
@@ -159,7 +154,7 @@ export function StudentProfileSheet({
           <div className="flex items-center gap-4">
             <LogoBadge />
             <div style={serif}>
-              <p className="text-2xl font-bold tracking-[0.28em]">SKILLVANTAGE</p>
+              <p className="text-2xl font-bold tracking-[0.28em]">SKILVANTAGE</p>
               <p className="mt-1 text-[0.7rem] tracking-[0.3em] text-white/80">LEARN • PRACTICE • GROW</p>
             </div>
           </div>
@@ -255,7 +250,7 @@ export function StudentProfileSheet({
         </Section>
 
         <footer className="mt-8 flex flex-wrap justify-between gap-2 border-t pt-3 text-xs text-[#5e7270]" style={{ ...serif, borderColor: "#7fbab4" }}>
-          <span>Skillvantage • {noun} record from the {noun}s Portal</span>
+          <span>Skilvantage • {noun} record from the {noun}s Portal</span>
           <span>Confidential — for internal use</span>
         </footer>
       </div>

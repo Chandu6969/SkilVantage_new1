@@ -1,4 +1,4 @@
-// The HR signature and the Skillvantage paid stamp, taken from the teacher payment sheet.
+// The HR signature and the Skilvantage paid stamp, taken from the teacher payment sheet.
 export const hrSignature = {
   width: 900,
   height: 334,
