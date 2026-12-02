@@ -1,19 +1,6 @@
-import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
-import { PrintButton } from "@/components/admin/print-button";
+import type { ReactNode } from "react";
+import { BrandFrame, Section, Table, Tile, ink, line, serif, teal } from "@/components/admin/brand-sheet";
 import type { StudentProfile } from "@/lib/student-profile";
-
-const ink = "#12302d";
-const teal = "#0b5f5a";
-const gold = "#d4a24c";
-const line = "#d3e5e2";
-const serif: CSSProperties = { fontFamily: 'Georgia, "Times New Roman", serif' };
-
-const tints = {
-  teal: { bg: "#eaf6f4", top: "#1a9c90", value: teal },
-  green: { bg: "#e9f6ee", top: "#2f9e5c", value: "#17663d" },
-  navy: { bg: "#f1f4f8", top: "#24406b", value: "#24406b" },
-} as const;
 
 function rupees(value: number) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
@@ -57,67 +44,12 @@ function Pill({ paid }: { paid: boolean }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-6 break-inside-avoid">
-      <h2 className="flex items-center gap-2.5 border-b pb-1.5 text-[0.95rem] font-bold tracking-[0.16em] uppercase" style={{ ...serif, color: teal, borderColor: "#7fbab4" }}>
-        <span className="h-4 w-1.5 rounded-sm" style={{ background: gold }} />
-        {title}
-      </h2>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
 function Field({ label, children, highlight = false }: { label: string; children: ReactNode; highlight?: boolean }) {
   return (
     <div className="rounded-lg border px-3 py-2.5" style={{ borderColor: line, background: highlight ? "#e9f5f3" : "#f8fbfb" }}>
       <p className="text-[0.62rem] font-semibold tracking-[0.14em] text-[#5e7270] uppercase">{label}</p>
       <div className="mt-1 text-[0.95rem] font-bold" style={{ ...serif, color: ink }}>{children}</div>
     </div>
-  );
-}
-
-function Tile({ label, value, tint }: { label: string; value: ReactNode; tint: keyof typeof tints }) {
-  const tone = tints[tint];
-  return (
-    <div className="overflow-hidden rounded-lg border" style={{ borderColor: line, background: tone.bg }}>
-      <div className="h-1" style={{ background: tone.top }} />
-      <div className="px-3 py-2.5">
-        <p className="text-[0.62rem] font-semibold tracking-[0.14em] text-[#4f6462] uppercase">{label}</p>
-        <div className="mt-1 text-2xl font-bold" style={{ ...serif, color: tone.value }}>{value}</div>
-      </div>
-    </div>
-  );
-}
-
-function Table({ head, rows, align }: { head: string[]; rows: ReactNode[][]; align: ("left" | "right")[] }) {
-  return (
-    <table className="w-full border-collapse text-sm" style={serif}>
-      <thead>
-        <tr style={{ background: "#075e59" }}>
-          {head.map((cell, index) => (
-            <th key={cell} className="px-3 py-2.5 text-[0.68rem] font-bold tracking-[0.1em] whitespace-nowrap text-white uppercase print:px-2 print:tracking-[0.04em]" style={{ textAlign: align[index] }}>{cell}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, rowIndex) => (
-          <tr key={rowIndex} style={{ background: rowIndex % 2 ? "#f3f9f8" : "#ffffff" }}>
-            {row.map((cell, index) => (
-              <td key={index} className={`border px-3 py-2 ${index === 0 ? "font-bold whitespace-nowrap" : ""}`} style={{ borderColor: line, textAlign: align[index], color: ink }}>{cell}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function LogoBadge() {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- a fixed brand mark that must also print
-    <img src="/brand/skilvantage-logo.png" alt="Skilvantage logo" width={64} height={64} className="size-16 shrink-0 rounded-full bg-white shadow" />
   );
 }
 
@@ -143,34 +75,15 @@ export function StudentProfileSheet({
   const att = profile.attendance;
   const work = profile.assignments;
   return (
-    <div className="print-sheet print-letter mx-auto max-w-4xl overflow-hidden rounded-3xl bg-white shadow-xl print:rounded-none print:shadow-none" style={{ color: ink }}>
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
-        <Link href={back} className="text-sm text-[#3d4a57] hover:underline">Back</Link>
-        <PrintButton label="Print / Save as PDF" />
-      </div>
-
-      <div className="px-6 py-6 sm:px-8 print:px-0 print:py-0">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-4 text-white" style={{ background: "linear-gradient(110deg, #0a514d, #139488)" }}>
-          <div className="flex items-center gap-4">
-            <LogoBadge />
-            <div style={serif}>
-              <p className="text-2xl font-bold tracking-[0.28em]">SKILVANTAGE</p>
-              <p className="mt-1 text-[0.7rem] tracking-[0.3em] text-white/80">LEARN • PRACTICE • GROW</p>
-            </div>
-          </div>
-          <div className="text-right" style={serif}>
-            <p className="text-lg font-bold tracking-[0.2em]">{noun.toUpperCase()} PROFILE</p>
-            <p className="mt-1 text-xs text-white/85">Generated {generated}</p>
-          </div>
-        </header>
-        <div className="mt-2 h-1.5 rounded-full" style={{ background: `linear-gradient(90deg, ${gold}, #e9c27a, ${gold})` }} />
-
-        <div className="mt-4 rounded-lg border border-l-4 px-4 py-3" style={{ borderColor: line, borderLeftColor: "#139488", background: "#e8f5f3" }}>
-          <p className="text-[0.65rem] font-bold tracking-[0.18em] uppercase" style={{ color: teal }}>{noun}</p>
-          <h1 className="text-2xl font-bold" style={serif}>{name}</h1>
-          {subtitle ? <p className="text-sm text-[#4f6462]" style={serif}>{subtitle}</p> : null}
-        </div>
-
+    <BrandFrame
+      back={back}
+      kicker={`${noun.toUpperCase()} PROFILE`}
+      generated={generated}
+      label={noun}
+      title={name}
+      subtitle={subtitle}
+      footer={`Skilvantage • ${noun} record from the ${noun}s Portal`}
+    >
         <Section title={`${noun} information`}>
           <div className="grid gap-2.5 sm:grid-cols-3 print:grid-cols-3">
             <Field label={`${noun} name`}>{name}</Field>
@@ -249,11 +162,6 @@ export function StudentProfileSheet({
           </div>
         </Section>
 
-        <footer className="mt-8 flex flex-wrap justify-between gap-2 border-t pt-3 text-xs text-[#5e7270]" style={{ ...serif, borderColor: "#7fbab4" }}>
-          <span>Skilvantage • {noun} record from the {noun}s Portal</span>
-          <span>Confidential — for internal use</span>
-        </footer>
-      </div>
-    </div>
+    </BrandFrame>
   );
 }

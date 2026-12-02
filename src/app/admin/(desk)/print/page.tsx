@@ -306,6 +306,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     return (
       <Letterhead
         report={report}
+        brand
         back="/admin/attendance"
         summary={`Skilvantage monthly attendance\n${monthTitle(month)}\n${who}\nPresent ${tally.present}\nAbsent ${tally.absent}\nLeave ${tally.leave}\nLate join ${tally.late}\nHoliday ${tally.holiday}\nAttendance ${rate}`}
         fileName={`Skilvantage-monthly-${month}${batch ? `-${safeFile(batch.name)}` : ""}.pdf`}
@@ -351,6 +352,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     return (
       <Letterhead
         report={report}
+        brand
         back="/admin/attendance"
         summary={`Skilvantage daily attendance\n${dayStamp(date)}\nPresent ${present}\nAbsent ${absent}\nLeave ${leave}\nLate join ${late}\nHoliday ${holiday}\nAttendance ${rate}`}
         fileName={`Skilvantage-daily-${date}.pdf`}
@@ -407,6 +409,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     return (
       <Letterhead
         report={report}
+        brand
         back="/admin/assignments"
         summary={`Skilvantage ${batch.name} assignments\n${period}\n${items.length} pieces of work`}
         fileName={monthly ? `Skilvantage-${safeFile(batch.name)}-${monthKey}.pdf` : fileName}
@@ -449,6 +452,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   return (
     <Letterhead
       report={report}
+      brand
       back="/admin/attendance"
       summary={`Skilvantage ${batch.name}\n${dayStamp(date)}\nPresent ${present}\nAbsent ${absent}\nLeave ${leave}\nLate join ${late}\nHoliday ${holiday}\nAttendance ${rate}`}
       fileName={fileName}

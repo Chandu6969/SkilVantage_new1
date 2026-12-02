@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandReport } from "@/components/admin/brand-sheet";
 import { ReportActions } from "@/components/admin/report-actions";
 import type { ReportDocument, ReportTone } from "@/lib/report-pdf";
 
@@ -28,12 +29,16 @@ export function Letterhead({
   back,
   summary,
   fileName,
+  brand = false,
 }: {
   report: ReportDocument;
   back: string;
   summary: string;
   fileName: string;
+  /** Use the Skilvantage sheet style shared with the student profile. */
+  brand?: boolean;
 }) {
+  if (brand) return <BrandReport report={report} back={back} />;
   const tone = tones[report.tone];
   const payment = Boolean(report.signOff);
   return (
