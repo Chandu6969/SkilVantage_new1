@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Letterhead } from "@/components/admin/letterhead";
 import { StudentProfileSheet } from "@/components/admin/student-profile";
+import { AttendanceRegister, type RegisterCode, type RegisterStudent } from "@/components/admin/attendance-register";
+import { HOLIDAY_NAMES } from "@/lib/holiday-names";
 import { buildStudentProfile } from "@/lib/student-profile";
 import { displayPhone } from "@/lib/batches";
 import { classPay } from "@/lib/faculty";
@@ -264,52 +266,56 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       const order = (visible.find((item) => item.id === a.batchId)?.sort || 0) - (visible.find((item) => item.id === b.batchId)?.sort || 0);
       return order || a.fullName.localeCompare(b.fullName);
     });
-    const marks = (await Promise.all(visible.map((item) => store.listAttendance(item.id)))).flat().filter((mark) => mark.date.startsWith(month));
-    const marked = new Map(marks.map((mark) => [`${mark.memberId}|${mark.date}`, mark.status]));
-    const days = monthDays(month);
-    const tally = { present: 0, absent: 0, leave: 0, late: 0, holiday: 0 };
-    for (const member of members) {
-      for (const day of days) {
-        if (day.iso > today) continue;
-        const status = marked.get(`${member.id}|${day.iso}`);
-        if (status && status in tally) tally[status as keyof typeof tally] += 1;
-      }
-    }
-    const rated = tally.present + tally.late + tally.absent + tally.leave;
-    const rate = rated ? `${Math.round(((tally.present + tally.late) / rated) * 100)}%` : "0%";
-    const who = batch ? batch.name : audienceFilter === "student" ? "Students" : audienceFilter === "professional" ? "Professionals" : "All batches";
-    const columns = ["S.No", "Name", ...days.map((day) => day.label)];
-    const rows = members.map((member, index) => [
-      String(index + 1),
-      member.fullName,
-      ...days.map((day) => markCode(marked.get(`${member.id}|${day.iso}`), day.off)),
+    const [allMarks, registrations] = await Promise.all([
+      Promise.all(visible.map((item) => store.listAttendance(item.id))).then((lists) => lists.flat()),
+      store.listRegistrations(),
     ]);
-    const report: ReportDocument = {
-      tone: batch ? toneOf(batch.learnerType) : audienceFilter === "professional" ? "professional" : "student",
-      kicker: "MONTHLY ATTENDANCE REPORT",
-      title: who,
-      subtitle: monthTitle(month),
-      generated,
-      wide: true,
-      stats: [
-        { label: "Present", value: String(tally.present) },
-        { label: "Absent", value: String(tally.absent) },
-        { label: "Leave", value: String(tally.leave) },
-        { label: "Late join", value: String(tally.late) },
-        { label: "Attendance", value: rate },
-      ],
-      tableHeading: "Daily register",
-      columns,
-      rows,
-      footer: "P = Present • A = Absent • L = Leave • LJ = Late join • H = Holiday • WO = Week off • Skilvantage • Monthly Attendance Report",
-    };
+    const marked = new Map(allMarks.map((mark) => [`${mark.memberId}|${mark.date}`, mark.status]));
+    const days = monthDays(month);
+    const digits = (value: string) => value.replace(/\D/g, "").slice(-10);
+    const yearOf = new Map(registrations.map((item) => [digits(item.phone), [item.currentYear, item.degree].filter(Boolean).join(" ").trim()]));
+    const rate = (present: number, rated: number) => (rated ? Math.round((present / rated) * 100) : 0);
+
+    const students: RegisterStudent[] = members.map((member) => {
+      const counts = { P: 0, A: 0, L: 0, LJ: 0, H: 0 };
+      const cells = days.map((day, index) => {
+        const code = registerCode(marked.get(`${member.id}|${day.iso}`), day.off);
+        if (code !== "–") counts[code] += 1;
+        return { day: index + 1, code };
+      });
+      let present = 0;
+      let rated = 0;
+      for (const mark of allMarks) {
+        if (mark.memberId !== member.id) continue;
+        if (mark.status === "present" || mark.status === "late") present += 1;
+        if (mark.status !== "holiday") rated += 1;
+      }
+      return {
+        name: member.fullName,
+        sub: [yearOf.get(digits(member.phone)), member.note].filter(Boolean).join(" · "),
+        monthPct: rate(counts.P + counts.LJ, counts.P + counts.LJ + counts.A + counts.L),
+        trainingPct: rate(present, rated),
+        counts,
+        cells,
+      };
+    });
+
+    const holidayDays = new Set(allMarks.filter((mark) => mark.status === "holiday" && mark.date.startsWith(month)).map((mark) => mark.date));
+    const specialDays = days.flatMap((day, index) => {
+      const label = `${index + 1} ${monthShort(month)}`;
+      if (holidayDays.has(day.iso)) return [`${label} – Holiday: ${HOLIDAY_NAMES[day.iso] || "Holiday"}`];
+      if (day.off && !members.some((member) => marked.has(`${member.id}|${day.iso}`))) return [`${label} – Holiday: Sunday`];
+      return [];
+    });
+    const who = batch ? batch.name : audienceFilter === "student" ? "Students" : audienceFilter === "professional" ? "Professionals" : "All batches";
     return (
-      <Letterhead
-        report={report}
-        brand
+      <AttendanceRegister
+        who={who}
+        monthLabel={monthTitle(month)}
+        generated={generated}
+        specialDays={specialDays}
+        students={students}
         back="/admin/attendance"
-        summary={`Skilvantage monthly attendance\n${monthTitle(month)}\n${who}\nPresent ${tally.present}\nAbsent ${tally.absent}\nLeave ${tally.leave}\nLate join ${tally.late}\nHoliday ${tally.holiday}\nAttendance ${rate}`}
-        fileName={`Skilvantage-monthly-${month}${batch ? `-${safeFile(batch.name)}` : ""}.pdf`}
       />
     );
   }
@@ -469,12 +475,17 @@ function monthDays(key: string) {
   });
 }
 
-function markCode(status: ClassDayStatus | undefined, off: boolean) {
+function registerCode(status: ClassDayStatus | undefined, off: boolean): RegisterCode {
   if (status === "present") return "P";
   if (status === "absent") return "A";
   if (status === "leave") return "L";
   if (status === "late") return "LJ";
   if (status === "holiday") return "H";
-  return off ? "WO" : "—";
+  return off ? "H" : "–";
+}
+
+function monthShort(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  return new Date(Date.UTC(year || 1970, (month || 1) - 1, 1)).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
 }
 

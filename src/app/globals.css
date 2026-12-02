@@ -463,6 +463,22 @@
   }
 }
 
+@page register {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+.print-register {
+  page: register;
+}
+
+@media print {
+  .print-register section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
 @page monthly {
   size: A4 landscape;
 }
