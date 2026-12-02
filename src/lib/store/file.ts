@@ -418,6 +418,28 @@ export class FileStore implements LeadStore {
     });
   }
 
+  async upsertAttendance(marks: AttendanceMark[]) {
+    return this.locked(async () => {
+      const body = await this.read();
+      const index = new Map(body.attendance.map((item, at) => [`${item.batchId}|${item.memberId}|${item.date}`, at]));
+      let added = 0;
+      let updated = 0;
+      for (const mark of marks) {
+        const key = `${mark.batchId}|${mark.memberId}|${mark.date}`;
+        const at = index.get(key);
+        if (at === undefined) {
+          index.set(key, body.attendance.push(mark) - 1);
+          added += 1;
+        } else if (body.attendance[at]!.status !== mark.status) {
+          body.attendance[at] = { ...body.attendance[at]!, status: mark.status };
+          updated += 1;
+        }
+      }
+      if (added || updated) await this.write(body);
+      return { added, updated };
+    });
+  }
+
   async clearAttendance(batchId: string, memberId: string, date: string) {
     await this.locked(async () => {
       const body = await this.read();

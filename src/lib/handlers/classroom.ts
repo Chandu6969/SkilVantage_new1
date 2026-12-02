@@ -2,7 +2,7 @@ import { assignmentId, attendanceId, feeId, teacherNoteId } from "@/lib/ids";
 import { assertSameOrigin, json, readJson } from "@/lib/security";
 import { getStore } from "@/lib/store";
 import { sessionFromRequest } from "@/lib/auth";
-import type { AssignmentProgress, ClassAssignment, ClassDayStatus, FeeKind } from "@/lib/types";
+import type { AssignmentProgress, AttendanceMark, ClassAssignment, ClassDayStatus, FeeKind } from "@/lib/types";
 
 async function guard(req: Request) {
   if (!assertSameOrigin(req)) return { error: json({ ok: false, error: "This action can only be taken from the SkilVantage site." }, 403) };
@@ -43,6 +43,37 @@ export async function postAttendance(req: Request) {
     createdAt: new Date().toISOString(),
   });
   return json({ ok: true, mark });
+}
+
+export async function postAttendanceMarks(req: Request) {
+  const access = await guard(req);
+  if ("error" in access) return access.error;
+  const body = await readJson(req);
+  if (!body.ok || !body.data || typeof body.data !== "object") return json({ ok: false, error: "Send the batch and the marks." }, 400);
+  const data = body.data as { batchId?: unknown; marks?: unknown };
+  const batchId = String(data.batchId || "");
+  if (!batchId || !Array.isArray(data.marks) || data.marks.length === 0 || data.marks.length > 6000) {
+    return json({ ok: false, error: "Send between 1 and 6000 marks for one batch." }, 400);
+  }
+  const members = new Set((await getStore().listMembers(batchId)).map((member) => member.id));
+  if (members.size === 0) return json({ ok: false, error: "That batch has no learners." }, 400);
+  const createdAt = new Date().toISOString();
+  const marks: AttendanceMark[] = [];
+  const rejected: number[] = [];
+  data.marks.forEach((raw, index) => {
+    const row = (raw && typeof raw === "object" ? raw : {}) as { memberId?: unknown; date?: unknown; status?: unknown };
+    const memberId = String(row.memberId || "");
+    const date = day(row.date);
+    const status = row.status;
+    if (!members.has(memberId) || !date || (status !== "present" && status !== "absent" && status !== "leave" && status !== "late" && status !== "holiday")) {
+      rejected.push(index);
+      return;
+    }
+    marks.push({ id: attendanceId(), batchId, memberId, date, status, createdAt });
+  });
+  if (rejected.length) return json({ ok: false, error: `${rejected.length} marks were not valid; nothing was saved.`, rejected: rejected.slice(0, 50) }, 400);
+  const result = await getStore().upsertAttendance(marks);
+  return json({ ok: true, ...result });
 }
 
 export async function postHoliday(req: Request) {

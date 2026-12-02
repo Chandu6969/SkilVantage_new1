@@ -648,6 +648,24 @@ export class PostgresStore implements LeadStore {
     return item;
   }
 
+  async upsertAttendance(marks: AttendanceMark[]) {
+    await this.init();
+    let added = 0;
+    let updated = 0;
+    const current = new Map<string, AttendanceMark>();
+    for (const batchId of new Set(marks.map((mark) => mark.batchId))) {
+      for (const mark of await this.listAttendance(batchId)) current.set(`${mark.batchId}|${mark.memberId}|${mark.date}`, mark);
+    }
+    for (const mark of marks) {
+      const before = current.get(`${mark.batchId}|${mark.memberId}|${mark.date}`);
+      if (before && before.status === mark.status) continue;
+      await this.markAttendance(mark);
+      if (before) updated += 1;
+      else added += 1;
+    }
+    return { added, updated };
+  }
+
   async upsertAssignments(items: ClassAssignment[]) {
     await this.init();
     let added = 0;

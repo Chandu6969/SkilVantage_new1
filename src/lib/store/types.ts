@@ -69,6 +69,8 @@ export interface LeadStore {
   listAttendance(batchId: string): Promise<AttendanceMark[]>;
   markAttendance(mark: AttendanceMark): Promise<AttendanceMark>;
   clearAttendance(batchId: string, memberId: string, date: string): Promise<void>;
+  /** Saves many marks at once; a mark replaces any mark for the same learner and day. */
+  upsertAttendance(marks: AttendanceMark[]): Promise<{ added: number; updated: number }>;
   listFees(): Promise<FeePayment[]>;
   addFee(fee: FeePayment): Promise<void>;
   updateFee(fee: FeePayment): Promise<void>;

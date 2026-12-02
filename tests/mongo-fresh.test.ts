@@ -137,3 +137,23 @@ test("bulk marks add new rows and update existing ones without duplicating", asy
   assert.deepEqual(rows.map((item) => [item.id, item.memberId, item.status]).sort(), [["A1", "M1", "submitted"], ["NEW2", "M2", "pending"]]);
   assert.deepEqual(await store.upsertAssignments([row("NEW3", "M1", "submitted")]), { added: 0, updated: 0 });
 });
+
+test("bulk attendance adds new days and replaces a changed mark", async () => {
+  const existing = [{ id: "T1", batchId: "SASI", memberId: "M1", date: "2026-09-01", status: "absent", createdAt: "2026-09-01T00:00:00.000Z" }];
+  class Probe extends MongoStore {
+    protected async fetchAll() {
+      return desk({ attendance: existing });
+    }
+    protected async putDocs() {}
+    protected async removeIds() {}
+    protected async putSetting() {}
+    protected async writeFile() {}
+  }
+  const store = new Probe();
+  store.reload();
+  const mark = (id: string, memberId: string, date: string, status: "present" | "absent" | "holiday") => ({ id, batchId: "SASI", memberId, date, status, createdAt: "2026-12-02T00:00:00.000Z" });
+  assert.deepEqual(await store.upsertAttendance([mark("N1", "M1", "2026-09-01", "present"), mark("N2", "M1", "2026-09-02", "absent"), mark("N3", "M2", "2026-09-04", "holiday")]), { added: 2, updated: 1 });
+  const rows = (await store.listAttendance("SASI")).map((item) => [item.memberId, item.date, item.status]).sort();
+  assert.deepEqual(rows, [["M1", "2026-09-01", "present"], ["M1", "2026-09-02", "absent"], ["M2", "2026-09-04", "holiday"]]);
+  assert.deepEqual(await store.upsertAttendance([mark("N4", "M1", "2026-09-01", "present")]), { added: 0, updated: 0 });
+});
