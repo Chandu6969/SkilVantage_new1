@@ -17,14 +17,14 @@ const report: ReportDocument = {
   ],
   columns: ["S.No", "Student Name", "Year / Course", "Status"],
   rows: [["1", "Gopireddy Avinash", "4th Year B.Tech • AI/ML", "Present"]],
-  footer: "P = Present • A = Absent • L = Leave • H = Holiday • Skillvantage",
+  footer: "P = Present • A = Absent • L = Leave • H = Holiday • Skilvantage",
 };
 
 test("a report pdf starts as a pdf document", () => {
   const bytes = buildReportPdf(report);
   const text = new TextDecoder().decode(bytes);
   assert.equal(text.slice(0, 5), "%PDF-");
-  assert.match(text, /SKILLVANTAGE/);
+  assert.match(text, /SKILVANTAGE/);
   assert.match(text, /LEARN/);
   assert.match(text, /DAILY ATTENDANCE REPORT/);
   assert.match(text, /SASI/);
@@ -70,7 +70,7 @@ test("a teacher payment sheet carries the class record, the HR sign, and the sta
   assert.match(text, /10:00 PM - 11:00 PM/);
   assert.match(text, /Taken/);
   assert.match(text, /\(HR\)/);
-  assert.match(text, /SKILLVANTAGE/);
+  assert.match(text, /SKILVANTAGE/);
   assert.match(text, /TEACHER MANAGEMENT/);
   assert.match(text, /SkilVantage/);
   assert.match(text, /Official stamp/);
@@ -89,7 +89,7 @@ test("a monthly register is a landscape page with each day", () => {
     wide: true,
     columns: ["S.No", "Name", ...days],
     rows: [["1", "Gopireddy Avinash", "P", "A", "LJ", ...Array.from({ length: 27 }, () => "—")]],
-    footer: "P = Present • A = Absent • LJ = Late join • WO = Week off • Skillvantage • Monthly Attendance Report",
+    footer: "P = Present • A = Absent • LJ = Late join • WO = Week off • Skilvantage • Monthly Attendance Report",
   }));
   assert.match(text, /MediaBox \[0 0 842 595\]/);
   assert.match(text, /MONTHLY ATTENDANCE REPORT/);

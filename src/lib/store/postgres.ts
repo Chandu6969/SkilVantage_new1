@@ -648,6 +648,27 @@ export class PostgresStore implements LeadStore {
     return item;
   }
 
+  async upsertAssignments(items: ClassAssignment[]) {
+    await this.init();
+    let added = 0;
+    let updated = 0;
+    const byBatch = new Map<string, ClassAssignment[]>();
+    for (const batchId of new Set(items.map((item) => item.batchId))) byBatch.set(batchId, await this.listAssignments(batchId));
+    for (const item of items) {
+      const row = byBatch.get(item.batchId)?.find((current) => current.memberId === item.memberId && current.title === item.title && current.dueOn === item.dueOn);
+      if (row) {
+        if (row.status !== item.status) {
+          await this.updateAssignment(row.id, item.status);
+          updated += 1;
+        }
+      } else {
+        await this.addAssignment(item);
+        added += 1;
+      }
+    }
+    return { added, updated };
+  }
+
   async deleteAssignments(batchId: string, dueOn: string, title?: string) {
     await this.init();
     const doomed = (await this.listAssignments(batchId))

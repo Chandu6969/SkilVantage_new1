@@ -2,7 +2,7 @@ import { assignmentId, attendanceId, feeId, teacherNoteId } from "@/lib/ids";
 import { assertSameOrigin, json, readJson } from "@/lib/security";
 import { getStore } from "@/lib/store";
 import { sessionFromRequest } from "@/lib/auth";
-import type { AssignmentProgress, ClassDayStatus, FeeKind } from "@/lib/types";
+import type { AssignmentProgress, ClassAssignment, ClassDayStatus, FeeKind } from "@/lib/types";
 
 async function guard(req: Request) {
   if (!assertSameOrigin(req)) return { error: json({ ok: false, error: "This action can only be taken from the SkilVantage site." }, 403) };
@@ -132,6 +132,38 @@ export async function postAssignment(req: Request) {
     });
   }
   return json({ ok: true }, 201);
+}
+
+export async function postAssignmentMarks(req: Request) {
+  const access = await guard(req);
+  if ("error" in access) return access.error;
+  const body = await readJson(req);
+  if (!body.ok || !body.data || typeof body.data !== "object") return json({ ok: false, error: "Send the batch and the marks." }, 400);
+  const data = body.data as { batchId?: unknown; items?: unknown };
+  const batchId = String(data.batchId || "");
+  if (!batchId || !Array.isArray(data.items) || data.items.length === 0 || data.items.length > 3000) {
+    return json({ ok: false, error: "Send between 1 and 3000 marks for one batch." }, 400);
+  }
+  const members = new Set((await getStore().listMembers(batchId)).map((member) => member.id));
+  if (members.size === 0) return json({ ok: false, error: "That batch has no learners." }, 400);
+  const createdAt = new Date().toISOString();
+  const items: ClassAssignment[] = [];
+  const rejected: number[] = [];
+  data.items.forEach((raw, index) => {
+    const row = (raw && typeof raw === "object" ? raw : {}) as { memberId?: unknown; title?: unknown; dueOn?: unknown; status?: unknown };
+    const memberId = String(row.memberId || "");
+    const title = String(row.title || "").trim().slice(0, 120);
+    const dueOn = day(row.dueOn);
+    const status = row.status;
+    if (!members.has(memberId) || !title || !dueOn || (status !== "pending" && status !== "submitted" && status !== "reviewed")) {
+      rejected.push(index);
+      return;
+    }
+    items.push({ id: assignmentId(), batchId, memberId, title, dueOn, status, createdAt });
+  });
+  if (rejected.length) return json({ ok: false, error: `${rejected.length} marks were not valid; nothing was saved.`, rejected: rejected.slice(0, 50) }, 400);
+  const result = await getStore().upsertAssignments(items);
+  return json({ ok: true, ...result });
 }
 
 export async function deleteAssignments(req: Request) {
