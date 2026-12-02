@@ -384,7 +384,6 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
                   {attendance[member.id] === "holiday" ? <option value="holiday">Holiday</option> : null}
                 </select>
                 <button type="button" onClick={() => { setLit((current) => ({ ...current, [member.id]: "edit" })); startEdit(member); }} className={actionClass(lit[member.id] === "edit")} style={lit[member.id] === "edit" ? { color: look.from } : undefined}>Edit</button>
-                <button type="button" onClick={() => { setLit((current) => ({ ...current, [member.id]: "whatsapp" })); openChat(member, true); }} className={actionClass(lit[member.id] === "whatsapp")} style={lit[member.id] === "whatsapp" ? { color: look.from } : undefined}>WhatsApp</button>
                 <button type="button" onClick={() => void sendBack(member)} className={actionClass(lit[member.id] === "remove")} style={lit[member.id] === "remove" ? { color: look.from } : undefined}>Remove</button>
               </div>
             </li>
