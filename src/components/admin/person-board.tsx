@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { displayPhone } from "@/lib/batches";
 import { todayIST } from "@/lib/dates";
-import type { AssignmentProgress, AttendanceMark, BatchMember, ClassAssignment, ClassDayStatus, FeeKind, FeePayment, TrainingBatch } from "@/lib/types";
+import type { AssignmentProgress, AttendanceMark, BatchMember, ClassAssignment, FeeKind, FeePayment, TrainingBatch } from "@/lib/types";
 import { Legend, Ring, audienceTheme, dayLabel, rupees, type Slice } from "@/components/admin/desk-charts";
 
 const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none";
@@ -57,23 +57,6 @@ export function PersonBoard({
     { label: "Submitted", value: assignments.filter((item) => item.status === "submitted").length, color: tones.submitted },
     { label: "Reviewed", value: assignments.filter((item) => item.status === "reviewed").length, color: tones.reviewed },
   ];
-
-  async function mark(status: ClassDayStatus | "") {
-    setPending(status || "clear");
-    setError("");
-    const response = await fetch("/api/v1/admin/attendance", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ batchId: batch.id, memberId: member.id, date: today, status }),
-    });
-    const data = (await response.json()) as { ok?: boolean; error?: string };
-    setPending("");
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not save attendance.");
-      return;
-    }
-    router.refresh();
-  }
 
   async function setStatus(id: string, status: AssignmentProgress) {
     setPending(id);
@@ -156,16 +139,6 @@ export function PersonBoard({
             </div>
           </div>
           <p className="mt-3 text-sm">Today {todayMark || "not marked yet"} · {rupees(collected)} collected</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" disabled={pending !== ""} onClick={() => mark("present")} className="h-10 rounded-xl px-3 text-sm font-medium" style={{ background: todayMark === "present" ? "white" : "rgb(255 255 255 / 0.16)", color: todayMark === "present" ? theme.from : "white" }}>Present</button>
-            <button type="button" disabled={pending !== ""} onClick={() => mark("absent")} className="h-10 rounded-xl px-3 text-sm font-medium" style={{ background: todayMark === "absent" ? "#ffe4e6" : "rgb(255 255 255 / 0.16)", color: todayMark === "absent" ? "#9f1239" : "white" }}>Absent</button>
-            <button type="button" disabled={pending !== ""} onClick={() => mark("leave")} className="h-10 rounded-xl px-3 text-sm font-medium" style={{ background: todayMark === "leave" ? "#fef3c7" : "rgb(255 255 255 / 0.16)", color: todayMark === "leave" ? "#92400e" : "white" }}>Leave</button>
-            <button type="button" disabled={pending !== ""} onClick={() => mark("late")} className="h-10 rounded-xl px-3 text-sm font-medium" style={{ background: todayMark === "late" ? "#f3e8ff" : "rgb(255 255 255 / 0.16)", color: todayMark === "late" ? "#6b21a8" : "white" }}>Late join</button>
-            {todayMark ? (
-              <button type="button" disabled={pending !== ""} onClick={() => mark("")} className="h-10 rounded-xl border border-white/40 px-3 text-sm font-medium text-white">Clear mark</button>
-            ) : null}
-            <button type="button" disabled={pending !== ""} onClick={() => mark("holiday")} className="h-10 rounded-xl px-3 text-sm font-medium" style={{ background: todayMark === "holiday" ? "#e0f2fe" : "rgb(255 255 255 / 0.16)", color: todayMark === "holiday" ? "#075985" : "white" }}>Holiday</button>
-          </div>
         </div>
       </header>
       {editing ? (
