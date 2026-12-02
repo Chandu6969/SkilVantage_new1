@@ -242,7 +242,7 @@ export function FacultyBoard({ teachers, pays, today }: { teachers: Faculty[]; p
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <Link href={selected ? `/admin/print?section=teachers&id=${selected.id}` : "/admin/print?section=teachers"} className="inline-flex h-10 items-center rounded-xl bg-[#065f46] px-3 text-sm font-medium text-white">
+            <Link href={`/admin/print?section=teachers${selected ? `&id=${selected.id}` : ""}&month=${report === "daily" ? date.slice(0, 7) : month}`} className="inline-flex h-10 items-center rounded-xl bg-[#065f46] px-3 text-sm font-medium text-white">
               Print PDF
             </Link>
             {selected ? (

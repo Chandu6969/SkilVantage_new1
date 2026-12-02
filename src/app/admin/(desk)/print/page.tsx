@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Letterhead } from "@/components/admin/letterhead";
+import { TeacherPaymentSheets, type TeacherSheet } from "@/components/admin/teacher-payment-sheet";
 import { StudentProfileSheet } from "@/components/admin/student-profile";
 import { AttendanceRegister, type RegisterCode, type RegisterStudent } from "@/components/admin/attendance-register";
 import { HOLIDAY_NAMES } from "@/lib/holiday-names";
@@ -54,13 +55,6 @@ function statusLabel(status: ClassDayStatus | undefined) {
   if (status === "late") return "Late join";
   if (status === "holiday") return "Holiday";
   return "Not marked";
-}
-
-function shortDay(iso: string) {
-  const day = iso.slice(0, 10);
-  const [year, month, date] = day.split("-").map(Number);
-  if (!year || !month || !date) return iso || "—";
-  return new Date(Date.UTC(year, month - 1, date)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 function longDay(iso: string) {
@@ -141,81 +135,46 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   if (section === "teachers") {
     const [listedTeachers, listedPays] = await Promise.all([store.listFaculty(), store.listFacultyPays()]);
     const chosen = listedTeachers.find((teacher) => teacher.id === params.id);
-    const teachers = chosen ? [chosen] : listedTeachers;
-    const classes = listedPays.filter((pay) => pay.kind !== "deducted" && teachers.some((teacher) => teacher.id === pay.teacherId));
-    const monthKeys = [...new Set(classes.map((pay) => pay.classDate.slice(0, 7)).filter((key) => /^\d{4}-\d{2}$/.test(key)))].sort();
-    const askedMonth = /^\d{4}-\d{2}$/.test(params.month || "") ? params.month! : "";
-    const month = askedMonth || (chosen ? "" : monthKeys.at(-1) || today.slice(0, 7));
-    const monthClasses = (month ? classes.filter((pay) => pay.classDate.startsWith(month)) : classes).sort((a, b) => a.classDate.localeCompare(b.classDate) || a.createdAt.localeCompare(b.createdAt));
-    const covered = [...new Set(monthClasses.map((pay) => pay.classDate.slice(0, 7)))].sort();
-    const period = month ? monthTitle(month) : covered.length > 1 ? `${monthTitle(covered[0]!)} – ${monthTitle(covered.at(-1)!)}` : covered[0] ? monthTitle(covered[0]) : "All classes";
-    const taughtThisMonth = chosen ? teachers : teachers.filter((teacher) => monthClasses.some((pay) => pay.teacherId === teacher.id));
-    const roster = taughtThisMonth.length ? taughtThisMonth : teachers;
-    const total = monthClasses.reduce((sum, pay) => sum + pay.amount, 0);
-    const issued = month ? issueDate(month, today) : today;
-    const report: ReportDocument = {
-      tone: "student",
-      kicker: "TEACHER PAYMENT",
-      title: "Skill Vantage - Teacher Details",
-      subtitle: `Teacher information and class record • ${period}`,
-      generated,
-      stats: [
-        { label: "Teachers listed", value: String(roster.length) },
-        { label: "Classes taken", value: String(monthClasses.length) },
-        { label: "Total payment", value: rupees(total) },
-      ],
-      tableHeading: "Teacher Details",
-      columns: ["Teacher Name", "Phone", "Email", "Subject / Course", "Joining Date", "Status", "Month Classes", "Total Classes"],
-      rows: roster.map((teacher) => {
-        const taught = classes.filter((pay) => pay.teacherId === teacher.id);
-        const thisMonth = taught.filter((pay) => pay.classDate.startsWith(month));
-        return [
-          teacher.fullName,
-          teacher.phone || "—",
-          teacher.email || "No Email",
-          programName(teacher.course),
-          shortDay(teacher.createdAt),
-          "ACTIVE",
-          String(thisMonth.length),
-          String(taught.length),
-        ];
-      }),
-      sections: [
-        {
-          heading: `Teacher Payment Summary • ${period}`,
-          columns: ["Teacher Name", "Subject / Course", "Classes Taken", "Amount / Class", "Total Amount"],
-          rows: roster.map((teacher) => {
-            const rows = monthClasses.filter((pay) => pay.teacherId === teacher.id);
-            return [teacher.fullName, programName(teacher.course), String(rows.length), rupees(classPay(teacher.rate)), rupees(rows.reduce((sum, pay) => sum + pay.amount, 0))];
-          }),
-          foot: `Month Total: ${rupees(total)}`,
-        },
-        {
-          heading: `Teacher Class Record • ${period}`,
-          columns: ["Date", "Teacher Name", "Course / Subject", "Class / Session", "Amount / Class", "Status"],
-          rows: monthClasses.map((pay) => {
-            const teacher = roster.find((item) => item.id === pay.teacherId) || teachers.find((item) => item.id === pay.teacherId);
-            return [
-              shortDay(pay.classDate),
-              teacher?.fullName || "Teacher",
-              pay.subject || (teacher ? programName(teacher.course) : "Course"),
-              pay.session || "Class",
-              rupees(pay.amount),
-              "TAKEN",
-            ];
-          }),
-        },
-      ],
-      signOff: { issued: longDay(issued), period },
-      footer: "Skill Vantage • Teacher Management Record • Printed document",
+    const month = /^\d{4}-\d{2}$/.test(params.month || "") ? params.month! : today.slice(0, 7);
+    const inMonth = listedPays.filter((pay) => pay.classDate.startsWith(month));
+    const pool = chosen ? [chosen] : listedTeachers.filter((teacher) => inMonth.some((pay) => pay.teacherId === teacher.id));
+    const roster = pool.length ? pool : listedTeachers;
+    const period = monthTitle(month);
+    const issued = longDay(issueDate(month, today));
+    const sheets: TeacherSheet[] = roster.map((teacher) => {
+      const mine = inMonth.filter((pay) => pay.teacherId === teacher.id);
+      const taken = mine.filter((pay) => pay.kind !== "deducted").sort((a, b) => a.classDate.localeCompare(b.classDate) || (a.session || "").localeCompare(b.session || ""));
+      const gross = taken.reduce((sum, pay) => sum + pay.amount, 0);
+      const deduction = mine.filter((pay) => pay.kind === "deducted").reduce((sum, pay) => sum + pay.amount, 0);
+      const rates = [...new Set(taken.map((pay) => pay.amount).filter(Boolean))];
+      return {
+        id: teacher.id,
+        name: teacher.fullName,
+        phone: teacher.phone,
+        email: teacher.email,
+        subject: programName(teacher.course),
+        joined: teacher.createdAt,
+        active: true,
+        rateLabel: rates.length === 1 ? rupees(rates[0]!) : rates.length > 1 ? "Mixed rates" : rupees(classPay(teacher.rate)),
+        gross,
+        deduction,
+        classes: taken.map((pay) => ({ date: pay.classDate, course: pay.subject || programName(teacher.course), session: pay.session || "Class", rate: pay.amount })),
+      };
+    });
+    const link = (key: string) => `/admin/print?section=teachers${chosen ? `&id=${chosen.id}` : ""}&month=${key}`;
+    const shift = (delta: number) => {
+      const [year, monthNumber] = month.split("-").map(Number);
+      const value = new Date(Date.UTC(year!, monthNumber! - 1 + delta, 1));
+      return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}`;
     };
-    const fileName = `Skilvantage-Teacher-Payment-${chosen ? `${safeFile(chosen.fullName)}-` : ""}${period.replace(/\s+/g, "-")}.pdf`;
     return (
-      <Letterhead
-        report={report}
+      <TeacherPaymentSheets
+        sheets={sheets}
+        period={period}
+        issued={issued}
         back={chosen ? `/admin/teacher/${chosen.id}` : "/admin/teacher"}
-        summary={`Skilvantage teacher payment\n${period}\n${roster.map((teacher) => teacher.fullName).join(", ") || "No teacher"}\nTotal ${rupees(total)}`}
-        fileName={fileName}
+        prev={link(shift(-1))}
+        next={link(shift(1))}
       />
     );
   }
