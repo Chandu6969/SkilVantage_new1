@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Printer } from "lucide-react";
 import { CASH_CATEGORIES, CASH_MODES, settleCash } from "@/lib/cash-book";
 import { rupees } from "@/components/admin/desk-charts";
+import { TypedAmount } from "@/components/admin/typed-amount";
 import { todayIST } from "@/lib/dates";
 import type { CashAccount, CashBook, CashEntry, CashFlow, LearnerType } from "@/lib/types";
 
@@ -215,7 +216,7 @@ export function CashBoard({ book, entries, batches, people, teachers }: { book: 
       </header>
       <article className="cash-card rounded-[28px] border px-5 py-6 sm:px-8 sm:py-8">
         <p className="cash-muted text-xs font-semibold tracking-[0.16em] uppercase">Total balance</p>
-        <p className="cash-total mt-2 text-5xl font-bold tracking-tight sm:text-6xl">{rupees(snapshot.total)}</p>
+        <TypedAmount text={rupees(snapshot.total)} className="mt-2 text-5xl font-bold tracking-tight sm:text-6xl" />
         <p className="cash-muted mt-3 text-sm">Cash {rupees(snapshot.cash)} · Bank {rupees(snapshot.bank)}</p>
       </article>
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-5">
