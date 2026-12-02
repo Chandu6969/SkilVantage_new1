@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, MessageCircle, Search } from "lucide-react";
+import { Check, MessageCircle, Pencil, Printer, Search, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { rupees } from "@/components/admin/desk-charts";
@@ -32,7 +32,6 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
     for (const mark of todayMarks) map[mark.memberId] = mark.status;
     return map;
   });
-  const [lit, setLit] = useState<Record<string, string>>({});
   const noun = batch.learnerType === "student" ? "student" : "professional";
   const look = batchLook(batch);
 
@@ -147,12 +146,8 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
   }
 
   async function sendBack(member: BatchMember) {
-    setLit((current) => ({ ...current, [member.id]: "remove" }));
     const sure = window.confirm(`Remove ${member.fullName} from ${batch.name}? They will show up again in Registrations.`);
-    if (!sure) {
-      setLit((current) => ({ ...current, [member.id]: "" }));
-      return;
-    }
+    if (!sure) return;
     setError("");
     const response = await fetch(`/api/v1/admin/batches/${batch.id}/members/${member.id}`, { method: "DELETE" });
     const data = (await response.json()) as { ok?: boolean; error?: string };
@@ -362,7 +357,18 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
               className="relative cursor-pointer overflow-hidden rounded-3xl p-4 text-white"
               style={{ background: `linear-gradient(165deg, ${look.from}, ${look.to})` }}
             >
-              <span className="absolute top-3 right-4 text-sm text-white/70">{index + 1}</span>
+              <span className="absolute top-4 left-4 text-sm text-white/70">{index + 1}</span>
+              <span className="absolute top-3 right-3 flex gap-1.5">
+                <Link href={`/admin/print?section=person&id=${member.id}`} aria-label={`Print ${member.fullName}`} title="Print" className="grid size-9 place-items-center rounded-lg bg-white/90 shadow-sm hover:bg-white" style={{ color: look.from }}>
+                  <Printer className="size-4" />
+                </Link>
+                <button type="button" onClick={() => startEdit(member)} aria-label={`Edit ${member.fullName}`} title="Edit" className="grid size-9 place-items-center rounded-lg bg-white/90 shadow-sm hover:bg-white" style={{ color: look.from }}>
+                  <Pencil className="size-4" />
+                </button>
+                <button type="button" onClick={() => void sendBack(member)} aria-label={`Delete ${member.fullName}`} title="Delete" className="grid size-9 place-items-center rounded-lg bg-[#fee2e2] text-[#b91c1c] shadow-sm hover:bg-[#fecaca]">
+                  <Trash2 className="size-4" />
+                </button>
+              </span>
               <span className="mx-auto grid size-28 place-items-center rounded-full bg-white text-3xl font-semibold" style={{ color: look.from }}>{initials(member.fullName)}</span>
               <p className="mt-4 text-sm text-white/80">{member.note ? `${member.note} · ${batch.name}` : batch.name}</p>
               <Link href={`/admin/people/${member.id}`} className="mt-1 block text-2xl font-semibold leading-tight hover:underline">{member.fullName}</Link>
@@ -383,8 +389,6 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
                   <option value="late">Late join</option>
                   {attendance[member.id] === "holiday" ? <option value="holiday">Holiday</option> : null}
                 </select>
-                <button type="button" onClick={() => { setLit((current) => ({ ...current, [member.id]: "edit" })); startEdit(member); }} className={actionClass(lit[member.id] === "edit")} style={lit[member.id] === "edit" ? { color: look.from } : undefined}>Edit</button>
-                <button type="button" onClick={() => void sendBack(member)} className={actionClass(lit[member.id] === "remove")} style={lit[member.id] === "remove" ? { color: look.from } : undefined}>Remove</button>
               </div>
             </li>
           ))}
@@ -392,12 +396,6 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
       </section>
     </div>
   );
-}
-
-function actionClass(active: boolean) {
-  return active
-    ? "rounded-full border border-white bg-white px-3 py-1.5 text-sm font-medium"
-    : "rounded-full border border-white/55 bg-transparent px-3 py-1.5 text-sm text-white";
 }
 
 function CallNumber({ phone }: { phone: string }) {

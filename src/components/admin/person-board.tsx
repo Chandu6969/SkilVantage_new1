@@ -135,7 +135,6 @@ export function PersonBoard({
             </div>
             <div className="flex shrink-0 gap-2">
               <button type="button" onClick={() => setEditing((value) => !value)} className="h-10 rounded-xl bg-white px-3 text-sm font-medium" style={{ color: theme.from }}>{editing ? "Close" : "Edit"}</button>
-              <Link href={`/admin/print?section=person&id=${member.id}`} className="inline-flex h-10 items-center rounded-xl bg-white px-3 text-sm font-medium" style={{ color: theme.from }}>Print</Link>
             </div>
           </div>
           <p className="mt-3 text-sm">Today {todayMark || "not marked yet"} · {rupees(collected)} collected</p>
