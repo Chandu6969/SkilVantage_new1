@@ -96,10 +96,10 @@ export function MessageLibrary({
   }
 
   return (
-    <div className="mt-3 grid gap-2">
-      {templates.length === 0 ? <p className="text-sm text-[var(--desk-muted)]">No messages yet. Add the first one.</p> : null}
+    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      {templates.length === 0 ? <p className="w-full text-sm text-[var(--desk-muted)]">No messages yet. Add the first one.</p> : null}
       {templates.map((item) => editing === item.id ? (
-        <form key={item.id} onSubmit={(event) => void saveEdit(event)} className="grid gap-2 rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] p-3">
+        <form key={item.id} onSubmit={(event) => void saveEdit(event)} className="grid w-full gap-2 rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] p-3">
           <input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} placeholder="Message name" maxLength={40} className="h-10 rounded-xl border border-[var(--desk-line)] bg-transparent px-3 text-sm" />
           <textarea value={form.text} onChange={(event) => setForm({ ...form, text: event.target.value })} placeholder="Hi {name}, …" maxLength={500} className="min-h-20 rounded-xl border border-[var(--desk-line)] bg-transparent px-3 py-2 text-sm" />
           <span className="flex gap-2">
@@ -108,20 +108,20 @@ export function MessageLibrary({
           </span>
         </form>
       ) : (
-        <div key={item.id} className={`flex items-center rounded-full border ${active === item.id ? "text-white" : "border-[var(--desk-line)] bg-[var(--desk-card-2)] text-[var(--desk-text)]"}`} style={active === item.id ? { background: tone, borderColor: tone } : undefined}>
-          <button type="button" onClick={() => onApply(item)} className="min-w-0 flex-1 truncate px-4 py-2 text-left text-sm">
+        <div key={item.id} className={`inline-flex max-w-full items-center rounded-full border ${active === item.id ? "text-white" : "border-[var(--desk-line)] bg-[var(--desk-card-2)] text-[var(--desk-text)]"}`} style={active === item.id ? { background: tone, borderColor: tone } : undefined}>
+          <button type="button" onClick={() => onApply(item)} className="min-w-0 truncate py-1 pr-1 pl-3 text-left text-xs font-medium">
             {item.label}
           </button>
-          <button type="button" onClick={() => startEdit(item)} aria-label={`Edit ${item.label}`} className="grid size-8 place-items-center rounded-full hover:bg-black/10">
-            <Pencil className="size-3.5" />
+          <button type="button" onClick={() => startEdit(item)} aria-label={`Edit ${item.label}`} className="grid size-6 place-items-center rounded-full opacity-70 hover:bg-black/10 hover:opacity-100">
+            <Pencil className="size-3" />
           </button>
-          <button type="button" onClick={() => void remove(item)} aria-label={`Delete ${item.label}`} className="mr-1 grid size-8 place-items-center rounded-full hover:bg-black/10">
-            <X className="size-3.5" />
+          <button type="button" onClick={() => void remove(item)} aria-label={`Delete ${item.label}`} className="mr-0.5 grid size-6 place-items-center rounded-full opacity-70 hover:bg-black/10 hover:opacity-100">
+            <X className="size-3" />
           </button>
         </div>
       ))}
       {editing === "new" ? (
-        <form onSubmit={(event) => void saveEdit(event)} className="grid gap-2 rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] p-3">
+        <form onSubmit={(event) => void saveEdit(event)} className="grid w-full gap-2 rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] p-3">
           <input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} placeholder="Message name" maxLength={40} className="h-10 rounded-xl border border-[var(--desk-line)] bg-transparent px-3 text-sm" />
           <textarea value={form.text} onChange={(event) => setForm({ ...form, text: event.target.value })} placeholder="Hi {name}, …" maxLength={500} className="min-h-20 rounded-xl border border-[var(--desk-line)] bg-transparent px-3 py-2 text-sm" />
           <span className="flex gap-2">
@@ -130,11 +130,11 @@ export function MessageLibrary({
           </span>
         </form>
       ) : (
-        <button type="button" onClick={startNew} className="inline-flex w-fit items-center gap-1 px-1 py-1 text-sm" style={{ color: accent }}>
-          <Plus className="size-4" /> New message
+        <button type="button" onClick={startNew} className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--desk-line)] px-3 py-1 text-xs font-medium" style={{ color: accent }}>
+          <Plus className="size-3" /> New
         </button>
       )}
-      {error ? <p className="text-sm text-red-300" role="alert">{error}</p> : null}
+      {error ? <p className="w-full text-sm text-red-300" role="alert">{error}</p> : null}
     </div>
   );
 }
