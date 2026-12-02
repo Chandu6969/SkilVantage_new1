@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 
-export function DeleteBatch({ id, name, count, back, light = false }: { id: string; name: string; count: number; back: string; light?: boolean }) {
+export function DeleteBatch({ id, name, count, back, light = false, icon = false }: { id: string; name: string; count: number; back: string; light?: boolean; icon?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -23,6 +24,24 @@ export function DeleteBatch({ id, name, count, back, light = false }: { id: stri
     }
     router.push(back);
     router.refresh();
+  }
+
+  if (icon) {
+    return (
+      <span className="relative">
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => void remove()}
+          aria-label={`Delete ${name}`}
+          title="Delete"
+          className="grid size-9 place-items-center rounded-lg bg-[#fee2e2] text-[#b91c1c] shadow-sm hover:bg-[#fecaca] disabled:opacity-60"
+        >
+          <Trash2 className="size-4" />
+        </button>
+        {error ? <span role="alert" className="absolute top-11 right-0 z-20 w-56 rounded-xl bg-white px-3 py-2 text-xs text-rose-700 shadow-xl">{error}</span> : null}
+      </span>
+    );
   }
 
   return (
