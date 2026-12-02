@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Check, MessageCircle, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { rupees } from "@/components/admin/desk-charts";
@@ -222,6 +223,7 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
 
   return (
     <div className="mt-4 grid gap-4">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <section className="rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4">
         <p className="text-xs tracking-[0.16em] text-[var(--desk-muted)]">MESSAGE</p>
         <MessageLibrary active={active} onApply={applyTemplate} tone={look.from} accent={look.to} />
@@ -248,32 +250,71 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
         {error ? <p className="mt-3 text-sm text-red-300">{error}</p> : null}
       </section>
 
+      <section className="flex flex-col rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-xs tracking-[0.16em] text-[var(--desk-muted)]">
+            {batch.learnerType === "student" ? "STUDENTS" : "PROFESSIONALS"}
+            <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-normal" style={{ background: `${look.to}26`, color: look.to }}>{sent} of {rows.length} messaged</span>
+          </p>
+          <div className="flex rounded-full bg-[var(--desk-card-2)] p-0.5 text-xs">
+            {(["all", "unsent", "absent"] as const).map((item) => (
+              <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)} className={`rounded-full px-3 py-1.5 font-medium ${filter === item ? "bg-white/15 text-[var(--desk-text)]" : "text-[var(--desk-muted)]"}`}>
+                {item === "all" ? "All" : item === "unsent" ? "Not messaged" : "Absent today"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full" style={{ width: rows.length ? `${(sent / rows.length) * 100}%` : "0%", background: `linear-gradient(90deg, ${look.from}, ${look.to})` }} />
+        </div>
+        <label className="relative mt-3 block">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--desk-muted)]" />
+          <span className="sr-only">Search {noun}s</span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={`Search ${noun} name or number…`}
+            className="h-11 w-full rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] pr-3 pl-9 text-sm outline-none focus:border-[var(--desk-muted)]"
+          />
+        </label>
+        <ul className="mt-3 grid max-h-[26rem] gap-2 overflow-y-auto pr-1">
+          {visible.length === 0 ? (
+            <li className="rounded-xl border border-dashed border-[var(--desk-line)] px-4 py-6 text-center text-sm text-[var(--desk-muted)]">
+              {rows.length === 0 ? `No ${noun}s yet.` : "Nothing matches this filter."}
+            </li>
+          ) : visible.map((member) => (
+            <li key={member.id} className="flex items-center gap-3 rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] px-3 py-2">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-white" style={{ background: `linear-gradient(150deg, ${look.from}, ${look.to})` }}>{initials(member.fullName)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{member.fullName}</span>
+                <span className="block truncate text-xs text-[var(--desk-muted)]">{displayPhone(member.phone)}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => openChat(member, true)}
+                aria-label={`WhatsApp ${member.fullName}`}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold"
+                style={member.messaged ? { background: look.to, borderColor: look.to, color: "#fff" } : { borderColor: look.to, color: look.to }}
+              >
+                {member.messaged ? <Check className="size-3.5" /> : <MessageCircle className="size-3.5" />}
+                {member.messaged ? "Sent" : "WhatsApp"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      </div>
+
       <section className="rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs tracking-[0.16em] text-[var(--desk-muted)]">{batch.learnerType === "student" ? "STUDENTS" : "PROFESSIONALS"}</p>
-            <p className="mt-1 text-sm">{sent} of {rows.length} messaged</p>
+            <p className="text-xs tracking-[0.16em] text-[var(--desk-muted)]">{batch.learnerType === "student" ? "STUDENT CARDS" : "PROFESSIONAL CARDS"}</p>
+            <p className="mt-1 text-sm text-[var(--desk-muted)]">Attendance, payment, and edit for each {noun}. The search and filter above apply here too.</p>
           </div>
           <button type="button" onClick={() => setShowForm((value) => !value)} className="h-10 rounded-xl px-4 text-sm text-white" style={{ background: look.from }}>
             {showForm ? "Close form" : `Add ${noun}`}
           </button>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full" style={{ width: rows.length ? `${(sent / rows.length) * 100}%` : "0%", background: `linear-gradient(90deg, ${look.from}, ${look.to})` }} />
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          {(["all", "unsent", "absent"] as const).map((item) => (
-            <button key={item} type="button" onClick={() => setFilter(item)} className={`rounded-full px-3 py-1 ${filter === item ? "bg-white/15" : "text-[var(--desk-muted)]"}`}>
-              {item === "all" ? "All" : item === "unsent" ? "Not messaged" : "Absent today"}
-            </button>
-          ))}
-        </div>
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={`Search ${noun} name or number…`}
-          className="mt-3 h-11 w-full rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] px-3 text-sm outline-none"
-        />
         {showForm ? (
           <form onSubmit={addPerson} className="mt-4 grid gap-3 rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] p-3">
             <p className="text-sm font-medium">Add {noun} details to {batch.name}</p>
