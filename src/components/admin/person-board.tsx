@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { displayPhone } from "@/lib/batches";
 import { todayIST } from "@/lib/dates";
 import type { AssignmentProgress, AttendanceMark, BatchMember, ClassAssignment, FeeKind, FeePayment, TrainingBatch } from "@/lib/types";
@@ -36,6 +37,7 @@ export function PersonBoard({
   const [paidOn, setPaidOn] = useState(today);
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);
+  const [feeEdit, setFeeEdit] = useState<{ id: string; amount: string; kind: FeeKind; paidOn: string; note: string } | null>(null);
   const [editForm, setEditForm] = useState({ fullName: member.fullName, phone: member.phone, email: member.email, note: member.note, batchId: member.batchId });
   const present = marks.filter((mark) => mark.status === "present").length;
   const absent = marks.filter((mark) => mark.status === "absent").length;
@@ -117,6 +119,41 @@ export function PersonBoard({
     router.refresh();
   }
 
+  async function saveFee(event: React.FormEvent) {
+    event.preventDefault();
+    if (!feeEdit) return;
+    setPending(`fee-${feeEdit.id}`);
+    setError("");
+    const response = await fetch(`/api/v1/admin/fees/${feeEdit.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: Number(feeEdit.amount), kind: feeEdit.kind, paidOn: feeEdit.paidOn, note: feeEdit.note }),
+    });
+    const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    setPending("");
+    if (!response.ok || !data.ok) {
+      setError(data.error || "Could not change the payment.");
+      return;
+    }
+    setFeeEdit(null);
+    router.refresh();
+  }
+
+  async function removeFee(fee: FeePayment) {
+    if (!window.confirm(`Delete the ${rupees(fee.amount)} payment of ${dayLabel(fee.paidOn)}? If it was entered in Cash & Bank, that entry is removed too.`)) return;
+    setPending(`fee-${fee.id}`);
+    setError("");
+    const response = await fetch(`/api/v1/admin/fees/${fee.id}`, { method: "DELETE" });
+    const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    setPending("");
+    if (!response.ok || !data.ok) {
+      setError(data.error || "Could not delete the payment.");
+      return;
+    }
+    if (feeEdit?.id === fee.id) setFeeEdit(null);
+    router.refresh();
+  }
+
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2 text-sm">
@@ -183,11 +220,49 @@ export function PersonBoard({
         </form>
         <ul className="mt-3 grid gap-2">
           {fees.length === 0 ? <li className="rounded-2xl bg-white/75 px-3 py-4 text-sm">No payment recorded yet.</li> : null}
-          {[...fees].sort((a, b) => b.paidOn.localeCompare(a.paidOn)).map((fee) => (
-            <li key={fee.id} className="flex items-center justify-between rounded-2xl bg-white/80 px-3 py-2 text-sm">
-              <span>{dayLabel(fee.paidOn)} · {fee.kind.toUpperCase()}{fee.note ? ` · ${fee.note}` : ""}</span>
-              <span className="font-medium">{rupees(fee.amount)}</span>
-            </li>
+          {[...fees].sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.createdAt.localeCompare(a.createdAt)).map((fee) => (
+            feeEdit?.id === fee.id ? (
+              <li key={fee.id} className="rounded-2xl bg-white/90 p-3 text-sm ring-2" style={{ ["--tw-ring-color" as string]: theme.from }}>
+                <form onSubmit={saveFee} className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm">Amount<input autoFocus value={feeEdit.amount} onChange={(event) => setFeeEdit({ ...feeEdit, amount: event.target.value })} inputMode="numeric" className={field} /></label>
+                  <label className="text-sm">Paid by<select value={feeEdit.kind} onChange={(event) => setFeeEdit({ ...feeEdit, kind: event.target.value as FeeKind })} className={field}><option value="cash">Cash</option><option value="bank">Bank</option><option value="upi">UPI</option></select></label>
+                  <label className="text-sm">Paid on<input type="date" value={feeEdit.paidOn} onChange={(event) => setFeeEdit({ ...feeEdit, paidOn: event.target.value })} className={field} /></label>
+                  <label className="text-sm">Note<input value={feeEdit.note} onChange={(event) => setFeeEdit({ ...feeEdit, note: event.target.value })} className={field} /></label>
+                  <span className="flex gap-2 sm:col-span-2">
+                    <button type="submit" disabled={pending !== ""} className="h-10 rounded-xl px-4 text-sm font-medium text-white disabled:opacity-60" style={{ background: theme.from }}>{pending === `fee-${fee.id}` ? "Saving…" : "Save changes"}</button>
+                    <button type="button" onClick={() => setFeeEdit(null)} className="h-10 rounded-xl border border-black/10 bg-white px-4 text-sm">Cancel</button>
+                  </span>
+                </form>
+              </li>
+            ) : (
+              <li key={fee.id} className="flex items-center gap-3 rounded-2xl bg-white/80 px-3 py-2 text-sm">
+                <span className="min-w-0 flex-1">{dayLabel(fee.paidOn)} · {fee.kind.toUpperCase()}{fee.note ? ` · ${fee.note}` : ""}</span>
+                <span className="font-medium">{rupees(fee.amount)}</span>
+                <span className="flex gap-1">
+                  <button
+                    type="button"
+                    disabled={pending !== ""}
+                    onClick={() => { setError(""); setFeeEdit({ id: fee.id, amount: String(fee.amount), kind: fee.kind, paidOn: fee.paidOn, note: fee.note }); }}
+                    aria-label={`Edit the ${rupees(fee.amount)} payment of ${dayLabel(fee.paidOn)}`}
+                    title="Edit"
+                    className="grid size-8 place-items-center rounded-lg bg-white shadow-sm"
+                    style={{ color: theme.from }}
+                  >
+                    <Pencil className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pending !== ""}
+                    onClick={() => void removeFee(fee)}
+                    aria-label={`Delete the ${rupees(fee.amount)} payment of ${dayLabel(fee.paidOn)}`}
+                    title="Delete"
+                    className="grid size-8 place-items-center rounded-lg bg-[#fee2e2] text-[#b91c1c] shadow-sm"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </span>
+              </li>
+            )
           ))}
         </ul>
       </section>

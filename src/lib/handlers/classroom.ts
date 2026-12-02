@@ -139,6 +139,54 @@ export async function postFee(req: Request) {
   return json({ ok: true, fee }, 201);
 }
 
+function cashFields(kind: FeeKind, currentMode: string) {
+  if (kind === "cash") return { account: "cash" as const, mode: "Cash" };
+  if (kind === "upi") return { account: "bank" as const, mode: "UPI" };
+  return { account: "bank" as const, mode: currentMode && currentMode !== "Cash" && currentMode !== "UPI" ? currentMode : "Bank Transfer" };
+}
+
+/** Changes a recorded payment; a matching Cash & Bank entry is changed with it so the two never disagree. */
+export async function patchFee(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const access = await guard(req);
+  if ("error" in access) return access.error;
+  const { id } = await ctx.params;
+  const body = await readJson(req);
+  if (!body.ok || !body.data || typeof body.data !== "object") return json({ ok: false, error: "Check the payment." }, 400);
+  const store = getStore();
+  const current = (await store.listFees()).find((fee) => fee.id === id);
+  if (!current) return json({ ok: false, error: "That payment is no longer recorded." }, 404);
+  const data = body.data as { amount?: unknown; kind?: unknown; paidOn?: unknown; note?: unknown };
+  const amount = Number(data.amount);
+  const kind = data.kind === "cash" || data.kind === "bank" || data.kind === "upi" ? data.kind : "";
+  const paidOn = day(data.paidOn);
+  const note = String(data.note ?? "").slice(0, 240);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 10000000 || !kind || !paidOn) {
+    return json({ ok: false, error: "Enter an amount above zero, how it was paid, and the date." }, 400);
+  }
+  const fee = { ...current, amount: Math.round(amount), kind: kind as FeeKind, paidOn, note };
+  await store.updateFee(fee);
+  const entry = (await store.listCashEntries()).find((item) => item.feeId === id);
+  if (entry) {
+    const { id: entryId, createdAt, ...rest } = entry;
+    void createdAt;
+    await store.updateCashEntry(entryId, { ...rest, ...cashFields(fee.kind, entry.mode), amount: fee.amount, date: paidOn, description: note });
+  }
+  return json({ ok: true, fee });
+}
+
+/** Removes a recorded payment and the Cash & Bank entry made for it, if any. */
+export async function deleteFeePayment(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const access = await guard(req);
+  if ("error" in access) return access.error;
+  const { id } = await ctx.params;
+  const store = getStore();
+  const entry = (await store.listCashEntries()).find((item) => item.feeId === id);
+  const removed = await store.deleteFee(id);
+  if (!removed) return json({ ok: false, error: "That payment is no longer recorded." }, 404);
+  if (entry) await store.deleteCashEntry(entry.id);
+  return json({ ok: true });
+}
+
 export async function postAssignment(req: Request) {
   const access = await guard(req);
   if ("error" in access) return access.error;
