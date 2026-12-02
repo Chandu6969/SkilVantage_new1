@@ -91,6 +91,20 @@ export function AttendanceBoard({
   const [query, setQuery] = useState("");
   const [overrides, setOverrides] = useState<Record<string, Choice>>({});
   const [lastChange, setLastChange] = useState<{ member: BatchMember; iso: string; before: Choice; after: Choice } | null>(null);
+  const stickMark = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+
+  // The filter bar sticks to the top while scrolling; a shadow shows only once it has stuck.
+  useEffect(() => {
+    const mark = stickMark.current;
+    if (!mark || typeof IntersectionObserver === "undefined") return;
+    const watcher = new IntersectionObserver(
+      ([entry]) => setStuck(Boolean(entry && !entry.isIntersecting && entry.boundingClientRect.top < 4)),
+      { rootMargin: "-1px 0px 0px 0px", threshold: 0 },
+    );
+    watcher.observe(mark);
+    return () => watcher.disconnect();
+  }, []);
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const [report, setReport] = useState<"daily" | "monthly">("daily");
@@ -248,6 +262,10 @@ export function AttendanceBoard({
   return (
     <div className="grid min-w-0 gap-3 text-white">
       <section className="min-w-0 rounded-[28px] bg-[#141824] p-3 sm:p-4">
+        <div ref={stickMark} aria-hidden="true" className="h-0" />
+        <div
+          className={`relative z-40 -mx-3 -mt-3 rounded-[28px] bg-[#141824] p-3 transition-shadow duration-200 sm:-mx-4 sm:-mt-4 sm:p-4 md:sticky md:top-0 ${stuck ? "md:rounded-t-none md:shadow-[0_18px_40px_-18px_rgb(0_0_0/0.85)] md:ring-1 md:ring-white/10" : ""}`}
+        >
         <div className="flex flex-wrap items-start justify-between gap-3 px-1 pt-1">
           <div className="flex min-w-0 items-start gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#6d5efc]">
@@ -337,6 +355,7 @@ export function AttendanceBoard({
             </button>
           </div>
         ) : null}
+        </div>
 
         {report === "daily" ? (
           <DailyReport
