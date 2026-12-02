@@ -168,14 +168,19 @@ function AssignmentDesk({
   const theme = audienceTheme[audience];
   const selected = batchId || batches[0]?.id || "";
   const [focusDay, setFocusDay] = useState(todayIST());
-  const [span, setSpan] = useState<"daily" | "monthly">("daily");
+  const [span, setSpan] = useState<"daily" | "monthly" | "student">("daily");
+  const [studentId, setStudentId] = useState("");
   const [month, setMonth] = useState(focusDay.slice(0, 7));
   const [clearing, setClearing] = useState("");
   const [clearError, setClearError] = useState("");
   const nameOf = (memberId: string) => members.find((member) => member.id === memberId)?.fullName || "Learner";
+  const roster = members.filter((member) => member.batchId === selected).sort((a, b) => a.fullName.localeCompare(b.fullName));
+  const learner = roster.find((member) => member.id === studentId) || roster[0];
   const rows = items
-    .filter((item) => item.batchId === selected && (span === "monthly" ? item.dueOn.startsWith(month) : item.dueOn === focusDay))
+    .filter((item) => item.batchId === selected && (span === "student" ? item.memberId === learner?.id : span === "monthly" ? item.dueOn.startsWith(month) : item.dueOn === focusDay))
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title) || nameOf(a.memberId).localeCompare(nameOf(b.memberId)));
+  const doneCount = rows.filter((item) => item.status === "submitted" || item.status === "reviewed").length;
+  const completion = rows.length ? Math.round((doneCount / rows.length) * 100) : 0;
   const dayTitles = [...rows.reduce((map, item) => map.set(item.title, (map.get(item.title) || 0) + 1), new Map<string, number>())];
 
   async function clearDay(title?: string) {
@@ -201,7 +206,9 @@ function AssignmentDesk({
   function give(event: React.FormEvent) {
     onSubmit(event, focusDay);
   }
-  const printHref = span === "monthly"
+  const printHref = span === "student"
+    ? `/admin/print?section=assignments&batch=${selected}&student=${learner?.id || ""}&span=student`
+    : span === "monthly"
     ? `/admin/print?section=assignments&batch=${selected}&month=${month}&span=monthly`
     : `/admin/print?section=assignments&batch=${selected}&date=${focusDay}&span=daily`;
   const slices: Slice[] = [
@@ -222,7 +229,7 @@ function AssignmentDesk({
             id="assignment-span"
             value={span}
             onChange={(event) => {
-              const next = event.target.value === "monthly" ? "monthly" : "daily";
+              const next = event.target.value === "monthly" ? "monthly" : event.target.value === "student" ? "student" : "daily";
               setSpan(next);
               if (next === "monthly") setMonth(focusDay.slice(0, 7));
             }}
@@ -231,6 +238,7 @@ function AssignmentDesk({
           >
             <option value="daily">Daily</option>
             <option value="monthly">Monthly</option>
+            <option value="student">Student history</option>
           </select>
           {span === "daily" ? (
             <span className="flex items-center gap-1">
@@ -259,9 +267,11 @@ function AssignmentDesk({
               style={{ colorScheme: "dark" }}
             />
           ) : null}
-          <Link href={printHref} className="inline-flex h-10 items-center rounded-xl bg-white px-3 text-sm font-medium" style={{ color: theme.from }}>
-            {span === "monthly" ? "Print monthly report" : "Print daily report"}
-          </Link>
+          {span !== "student" || learner ? (
+            <Link href={printHref} className="inline-flex h-10 items-center rounded-xl bg-white px-3 text-sm font-medium" style={{ color: theme.from }}>
+              {span === "monthly" ? "Print monthly report" : span === "student" ? "Print student history" : "Print daily report"}
+            </Link>
+          ) : null}
           <button type="button" onClick={onBack} className="h-10 rounded-xl bg-white/15 px-3 text-sm">Back to dashboard</button>
         </div>
       </div>
@@ -272,7 +282,27 @@ function AssignmentDesk({
               <Ring slices={slices} />
               <Legend slices={slices} />
             </div>
-            {span === "monthly" ? (
+            {span === "student" ? (
+              <div className="grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-2">
+                <label className="grid gap-1 text-sm">Batch
+                  <select value={selected} onChange={(event) => { onBatch(event.target.value); setStudentId(""); }} className={field}>
+                    {batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.label} · {batch.name}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm">{audience === "student" ? "Student" : "Professional"}
+                  <select value={learner?.id || ""} onChange={(event) => setStudentId(event.target.value)} className={field} disabled={roster.length === 0}>
+                    {roster.length === 0 ? <option value="">No one in this batch</option> : null}
+                    {roster.map((member) => <option key={member.id} value={member.id}>{member.fullName}</option>)}
+                  </select>
+                </label>
+                {learner ? (
+                  <p className="text-sm text-[#14211c] sm:col-span-2">
+                    <b>{rows.length}</b> {rows.length === 1 ? "assignment" : "assignments"} · <b>{doneCount}</b> done · <b>{rows.length - doneCount}</b> pending · completion <b>{completion}%</b>
+                    {" · "}<Link href={`/admin/people/${learner.id}`} className="underline">Open profile</Link>
+                  </p>
+                ) : null}
+              </div>
+            ) : span === "monthly" ? (
               <label className="grid gap-1 rounded-2xl bg-white/75 p-4 text-sm sm:w-1/2">Batch
                 <select value={selected} onChange={(event) => onBatch(event.target.value)} className={field}>
                   {batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.label} · {batch.name}</option>)}
@@ -292,7 +322,7 @@ function AssignmentDesk({
               </button>
             </form>
             )}
-            <p className="text-sm">{span === "monthly" ? `Assignments in ${monthTitle(month)}` : `Assignments due ${dayTitle(focusDay)}`}</p>
+            <p className="text-sm">{span === "student" ? `Assignment history${learner ? ` for ${learner.fullName}` : ""}` : span === "monthly" ? `Assignments in ${monthTitle(month)}` : `Assignments due ${dayTitle(focusDay)}`}</p>
             {span === "daily" && dayTitles.length ? (
               <div className="grid gap-2 rounded-2xl bg-white/75 p-3 text-sm text-[#14211c]">
                 {dayTitles.map(([name, count]) => (
@@ -315,7 +345,11 @@ function AssignmentDesk({
               {rows.map((item, index) => (
                 <li key={item.id} className="grid gap-2 rounded-2xl bg-white/80 px-3 py-3 sm:grid-cols-[2.5rem_1fr_1.2fr_auto] sm:items-center">
                   <span className="text-sm font-semibold text-[#5d6f68] tabular-nums">{index + 1}.</span>
-                  <Link href={`/admin/people/${item.memberId}`} className="font-semibold hover:underline">{nameOf(item.memberId)}</Link>
+                  {span === "student" ? (
+                    <span className="font-semibold tabular-nums">{dayTitle(item.dueOn)}</span>
+                  ) : (
+                    <Link href={`/admin/people/${item.memberId}`} className="font-semibold hover:underline">{nameOf(item.memberId)}</Link>
+                  )}
                   <span className="text-sm">{span === "monthly" ? `${item.title} · ${dayTitle(item.dueOn)}` : item.title}</span>
                   <span className="flex flex-wrap gap-1">
                     {(["pending", "submitted", "reviewed"] as const).map((status) => {
@@ -328,7 +362,7 @@ function AssignmentDesk({
                 </li>
               ))}
             </ul>
-            {rows.length === 0 ? <p className="rounded-2xl bg-white/70 px-4 py-6 text-sm">{span === "monthly" ? "No assignment due this month." : "No assignment due on this day."}</p> : null}
+            {rows.length === 0 ? <p className="rounded-2xl bg-white/70 px-4 py-6 text-sm">{span === "student" ? "No assignment history recorded yet for this learner." : span === "monthly" ? "No assignment due this month." : "No assignment due on this day."}</p> : null}
           </>
         )}
       </div>

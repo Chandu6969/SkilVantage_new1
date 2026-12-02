@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Letterhead } from "@/components/admin/letterhead";
 import { StudentProfileSheet } from "@/components/admin/student-profile";
@@ -86,7 +87,7 @@ function monthName(key: string) {
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-export default async function PrintPage({ searchParams }: { searchParams: Promise<{ section?: string; batch?: string; date?: string; id?: string; month?: string; audience?: string; span?: string }> }) {
+export default async function PrintPage({ searchParams }: { searchParams: Promise<{ section?: string; batch?: string; date?: string; id?: string; month?: string; audience?: string; span?: string; student?: string }> }) {
   const params = await searchParams;
   const section = params.section === "assignments" || params.section === "teachers" || params.section === "person" || params.section === "cash" ? params.section : "attendance";
   const store = getStore();
@@ -379,6 +380,45 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   const tone = toneOf(batch.learnerType);
   const audience = batch.learnerType === "professional" ? "Professionals" : "Students";
   const fileName = `Skilvantage-${safeFile(batch.name)}-${date}.pdf`;
+
+  if (section === "assignments" && params.span === "student") {
+    const learner = members.find((member) => member.id === params.student);
+    if (!learner) notFound();
+    const items = (await store.listAssignments(batch.id))
+      .filter((item) => item.memberId === learner.id)
+      .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title));
+    const submitted = items.filter((item) => item.status === "submitted").length;
+    const reviewed = items.filter((item) => item.status === "reviewed").length;
+    const pending = items.length - submitted - reviewed;
+    const completion = items.length ? `${Math.round(((submitted + reviewed) / items.length) * 100)}%` : "0%";
+    const report: ReportDocument = {
+      tone,
+      kicker: "STUDENT ASSIGNMENT HISTORY",
+      title: learner.fullName,
+      subtitle: [batch.name, learner.note, displayPhone(learner.phone)].filter(Boolean).join(" • "),
+      generated,
+      stats: [
+        { label: "Total assignments", value: String(items.length) },
+        { label: "Submitted", value: String(submitted) },
+        { label: "Reviewed", value: String(reviewed) },
+        { label: "Pending", value: String(pending) },
+        { label: "Completion", value: completion },
+      ],
+      tableHeading: "Assignment history",
+      columns: ["S.No", "Date", "Assignment", "Status"],
+      rows: items.map((item, index) => [String(index + 1), dayStamp(item.dueOn), item.title, item.status[0]?.toUpperCase() + item.status.slice(1)]),
+      footer: `Skilvantage • ${batch.name} • Student assignment history`,
+    };
+    return (
+      <Letterhead
+        report={report}
+        brand
+        back="/admin/assignments"
+        summary={`Skilvantage assignment history\n${learner.fullName}\n${items.length} assignments, ${completion} complete`}
+        fileName={`Skilvantage-${safeFile(learner.fullName)}-assignments.pdf`}
+      />
+    );
+  }
 
   if (section === "assignments") {
     const monthly = params.span === "monthly";
