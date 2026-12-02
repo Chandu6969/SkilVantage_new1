@@ -486,6 +486,6 @@ function registerCode(status: ClassDayStatus | undefined, off: boolean): Registe
 
 function monthShort(key: string) {
   const [year, month] = key.split("-").map(Number);
-  return new Date(Date.UTC(year || 1970, (month || 1) - 1, 1)).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+  return new Date(Date.UTC(year || 1970, (month || 1) - 1, 1)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
 }
 
