@@ -27,8 +27,8 @@ export function LogoBadge() {
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-6 break-inside-avoid">
-      <h2 className="flex items-center gap-2.5 border-b pb-1.5 text-[0.95rem] font-bold tracking-[0.16em] uppercase" style={{ ...serif, color: teal, borderColor: "#7fbab4" }}>
+    <section className="mt-6 print:mt-4">
+      <h2 className="flex break-after-avoid items-center gap-2.5 border-b pb-1.5 text-[0.95rem] font-bold tracking-[0.16em] uppercase" style={{ ...serif, color: teal, borderColor: "#7fbab4", breakAfter: "avoid" }}>
         <span className="h-4 w-1.5 rounded-sm" style={{ background: gold }} />
         {title}
       </h2>
@@ -40,7 +40,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
 export function Tile({ label, value, tint }: { label: string; value: ReactNode; tint: Tint }) {
   const tone = tints[tint];
   return (
-    <div className="overflow-hidden rounded-lg border" style={{ borderColor: line, background: tone.bg }}>
+    <div className="break-inside-avoid overflow-hidden rounded-lg border" style={{ borderColor: line, background: tone.bg }}>
       <div className="h-1" style={{ background: tone.top }} />
       <div className="px-3 py-2.5">
         <p className="text-[0.62rem] font-semibold tracking-[0.14em] text-[#4f6462] uppercase">{label}</p>
@@ -112,16 +112,16 @@ export function BrandFrame({
         <PrintButton label="Print / Save as PDF" />
       </div>
       <div className="px-6 py-6 sm:px-8 print:px-0 print:py-0">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-4 text-white" style={{ background: "linear-gradient(110deg, #0a514d, #139488)" }}>
-          <div className="flex items-center gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl px-5 py-4 text-white sm:flex-nowrap print:flex-nowrap print:px-4 print:py-3" style={{ background: "linear-gradient(110deg, #0a514d, #139488)" }}>
+          <div className="flex min-w-0 items-center gap-4 print:gap-3">
             <LogoBadge />
-            <div style={serif}>
-              <p className="text-2xl font-bold tracking-[0.28em]">SKILVANTAGE</p>
-              <p className="mt-1 text-[0.7rem] tracking-[0.3em] text-white/80">LEARN • PRACTICE • GROW</p>
+            <div className="min-w-0" style={serif}>
+              <p className="text-2xl font-bold tracking-[0.28em] print:text-xl print:tracking-[0.22em]">SKILVANTAGE</p>
+              <p className="mt-1 text-[0.7rem] tracking-[0.3em] text-white/80 print:tracking-[0.22em]">LEARN • PRACTICE • GROW</p>
             </div>
           </div>
-          <div className="text-right" style={serif}>
-            <p className="text-lg font-bold tracking-[0.2em]">{kicker}</p>
+          <div className="min-w-0 text-right" style={serif}>
+            <p className="text-lg leading-snug font-bold tracking-[0.18em] print:text-sm print:tracking-[0.12em]">{kicker}</p>
             <p className="mt-1 text-xs text-white/85">Generated {generated}</p>
           </div>
         </header>
