@@ -463,16 +463,16 @@
   }
 }
 
-@page register {
+/* Every printout is portrait A4 unless a sheet asks for the landscape page. */
+@page {
   size: A4 portrait;
   margin: 10mm;
 }
 
-.print-register {
-  page: register;
-}
-
 @media print {
+  .desk-main {
+    padding: 0 !important;
+  }
   .print-register section {
     break-inside: avoid;
     page-break-inside: avoid;
