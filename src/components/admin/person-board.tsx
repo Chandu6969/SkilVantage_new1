@@ -6,12 +6,10 @@ import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { displayPhone } from "@/lib/batches";
 import { todayIST } from "@/lib/dates";
-import type { AssignmentProgress, AttendanceMark, BatchMember, ClassAssignment, FeeKind, FeePayment, TrainingBatch } from "@/lib/types";
-import { audienceTheme, dayLabel, rupees, type Slice } from "@/components/admin/desk-charts";
-import { RingPanel } from "@/components/admin/ring-panel";
+import type { AttendanceMark, BatchMember, ClassAssignment, FeeKind, FeePayment, TrainingBatch } from "@/lib/types";
+import { audienceTheme, dayLabel, rupees } from "@/components/admin/desk-charts";
 
 const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none";
-const tones: Record<AssignmentProgress, string> = { pending: "#f97316", submitted: "#3b82f6", reviewed: "#10b981" };
 
 export function PersonBoard({
   member,
@@ -41,42 +39,16 @@ export function PersonBoard({
   const [feeEdit, setFeeEdit] = useState<{ id: string; amount: string; kind: FeeKind; paidOn: string; note: string } | null>(null);
   const [editForm, setEditForm] = useState({ fullName: member.fullName, phone: member.phone, email: member.email, note: member.note, batchId: member.batchId });
   const present = marks.filter((mark) => mark.status === "present").length;
+  const late = marks.filter((mark) => mark.status === "late").length;
   const absent = marks.filter((mark) => mark.status === "absent").length;
   const leave = marks.filter((mark) => mark.status === "leave").length;
-  const late = marks.filter((mark) => mark.status === "late").length;
-  const holiday = marks.filter((mark) => mark.status === "holiday").length;
+  const counted = present + late + absent + leave;
+  const attendanceRate = counted ? Math.round(((present + late) / counted) * 100) : null;
   const todayMark = marks.find((mark) => mark.date === today)?.status;
   const collected = fees.reduce((sum, fee) => sum + fee.amount, 0);
-  const attendance: Slice[] = [
-    { label: "Attended", value: present, color: "#10b981" },
-    { label: "Absent", value: absent, color: "#f43f5e" },
-    { label: "Leave", value: leave, color: "#f59e0b" },
-    { label: "Late join", value: late, color: "#a855f7" },
-    { label: "Holiday", value: holiday, color: "#0ea5e9" },
-  ];
-  const payments = paymentMonths(fees, today);
-  const work: Slice[] = [
-    { label: "Pending", value: assignments.filter((item) => item.status === "pending").length, color: tones.pending },
-    { label: "Submitted", value: assignments.filter((item) => item.status === "submitted").length, color: tones.submitted },
-    { label: "Reviewed", value: assignments.filter((item) => item.status === "reviewed").length, color: tones.reviewed },
-  ];
-
-  async function setStatus(id: string, status: AssignmentProgress) {
-    setPending(id);
-    setError("");
-    const response = await fetch(`/api/v1/admin/assignments/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-    setPending("");
-    if (!response.ok || !data.ok) {
-      setError(data.error || "Could not save the assignment.");
-      return;
-    }
-    router.refresh();
-  }
+  const lastFee = [...fees].sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0];
+  const handedIn = assignments.filter((item) => item.status === "submitted" || item.status === "reviewed").length;
+  const handedRate = assignments.length ? Math.round((handedIn / assignments.length) * 100) : null;
 
   async function savePerson(event: React.FormEvent) {
     event.preventDefault();
@@ -193,24 +165,35 @@ export function PersonBoard({
         </form>
       ) : null}
       {error ? <p className="text-sm text-red-300">{error}</p> : null}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <ChartCard title="Attendance" slices={attendance} ring={{ center: present + absent ? Math.round((present / (present + absent)) * 100) : 0, centerFormat: (value) => `${value}%`, sub: "present" }} />
-        <ChartCard title="Payments" slices={payments} ring={{ format: rupees, sub: "collected" }} />
-        <ChartCard title="Assignments" slices={work} ring={{ sub: "assignments" }} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Summary
+          label="Attendance"
+          value={attendanceRate === null ? "—" : `${attendanceRate}%`}
+          detail={counted ? `${present + late} of ${counted} classes · ${absent} absent${leave ? ` · ${leave} leave` : ""}` : "No classes marked yet"}
+          rate={attendanceRate}
+          color="#10b981"
+          href={`/admin/attendance?batch=${batch.id}`}
+          action="View in register"
+        />
+        <Summary
+          label="Assignments"
+          value={handedRate === null ? "—" : `${handedIn} of ${assignments.length}`}
+          detail={assignments.length ? `${handedRate}% handed in · ${assignments.length - handedIn} pending` : "Nothing assigned yet"}
+          rate={handedRate}
+          color="#3b82f6"
+          href={`/admin/assignments?student=${member.id}`}
+          action="View history"
+        />
+        <Summary
+          label="Fees paid"
+          value={rupees(collected)}
+          detail={lastFee ? `${fees.length} ${fees.length === 1 ? "payment" : "payments"} · last ${dayLabel(lastFee.paidOn)}` : "No payment recorded yet"}
+          color={theme.to}
+          href="#payments"
+          action="Add or edit below"
+        />
       </div>
-      <section className="rounded-3xl p-4" style={{ background: theme.wash, color: theme.from }}>
-        <h2 className="text-lg font-semibold">Attendance days</h2>
-        <ul className="mt-3 grid gap-2">
-          {marks.length === 0 ? <li className="rounded-2xl bg-white/75 px-3 py-4 text-sm">No attendance marked yet.</li> : null}
-          {[...marks].sort((a, b) => b.date.localeCompare(a.date)).map((mark) => (
-            <li key={mark.id} className="flex items-center justify-between rounded-2xl bg-white/80 px-3 py-2 text-sm">
-              <span>{dayLabel(mark.date)}</span>
-              <span className="font-medium capitalize" style={{ color: mark.status === "present" ? "#047857" : mark.status === "leave" ? "#b45309" : mark.status === "late" ? "#7e22ce" : mark.status === "holiday" ? "#0369a1" : "#e11d48" }}>{mark.status === "late" ? "late join" : mark.status}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="rounded-3xl p-4" style={{ background: theme.wash, color: theme.from }}>
+      <section id="payments" className="scroll-mt-4 rounded-3xl p-4" style={{ background: theme.wash, color: theme.from }}>
         <h2 className="text-lg font-semibold">Payments</h2>
         <form onSubmit={pay} className="mt-3 grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-2">
           <label className="text-sm">Amount<input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="numeric" className={field} /></label>
@@ -267,66 +250,38 @@ export function PersonBoard({
           ))}
         </ul>
       </section>
-      <section className="rounded-3xl p-4" style={{ background: theme.wash, color: theme.from }}>
-        <h2 className="text-lg font-semibold">Assignments</h2>
-        <ul className="mt-3 grid gap-2">
-          {assignments.length === 0 ? <li className="rounded-2xl bg-white/75 px-3 py-4 text-sm">No assignment yet.</li> : null}
-          {[...assignments].sort((a, b) => b.dueOn.localeCompare(a.dueOn) || b.createdAt.localeCompare(a.createdAt)).map((item) => {
-            const current = item.status === "submitted" || item.status === "reviewed" ? item.status : "pending";
-            return (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/80 px-3 py-2 text-sm">
-              <span className="font-medium">{item.title} · due {dayLabel(item.dueOn)}</span>
-              <span className="flex gap-1">
-                {(["pending", "submitted", "reviewed"] as const).map((status) => (
-                  <button key={status} type="button" disabled={pending !== ""} aria-pressed={current === status} onClick={() => setStatus(item.id, status)} className="rounded-full px-2.5 py-1 text-xs font-medium capitalize" style={{ background: current === status ? tones[status] : "transparent", color: current === status ? "white" : "#14211c", boxShadow: current === status ? "none" : "inset 0 0 0 1px rgb(20 33 28 / 0.18)" }}>{status}</button>
-                ))}
-              </span>
-            </li>
-            );
-          })}
-        </ul>
-      </section>
     </div>
   );
 }
 
-const monthColors = ["#10b981", "#3b82f6", "#8b5cf6", "#f59e0b", "#f43f5e", "#0ea5e9", "#14b8a6", "#6366f1"];
-
-function monthName(key: string) {
-  const [year, month] = key.split("-").map(Number);
-  if (!year || !month) return key;
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
-}
-
-function paymentMonths(fees: FeePayment[], today: string): Slice[] {
-  const keys: string[] = [];
-  let cursor = "2026-09";
-  const end = today.slice(0, 7) > cursor ? today.slice(0, 7) : cursor;
-  while (cursor <= end) {
-    keys.push(cursor);
-    const [year, month] = cursor.split("-").map(Number);
-    const date = new Date(Date.UTC(year || 2026, (month || 1), 1));
-    cursor = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-  }
-  for (const fee of fees) {
-    const key = fee.paidOn.slice(0, 7);
-    if (key >= "2026-09" && /^\d{4}-\d{2}$/.test(key) && !keys.includes(key)) keys.push(key);
-  }
-  keys.sort();
-  return keys.map((key, index) => ({
-    label: monthName(key),
-    value: fees.filter((fee) => fee.paidOn.startsWith(key)).reduce((sum, fee) => sum + fee.amount, 0),
-    color: monthColors[index % monthColors.length] || "#10b981",
-  }));
-}
-
-function ChartCard({ title, slices, ring = {} }: { title: string; slices: Slice[]; ring?: Partial<Pick<React.ComponentProps<typeof RingPanel>, "center" | "centerFormat" | "format" | "sub">> }) {
+function Summary({
+  label,
+  value,
+  detail,
+  rate,
+  color,
+  href,
+  action,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  rate?: number | null;
+  color: string;
+  href: string;
+  action: string;
+}) {
   return (
-    <article className="rounded-3xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4 text-[var(--desk-text)]">
-      <h2 className="font-semibold">{title}</h2>
-      <div className="mt-3">
-        <RingPanel stack slices={slices} {...ring} />
-      </div>
-    </article>
+    <Link href={href} className="group rounded-3xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4 text-[var(--desk-text)] transition hover:-translate-y-0.5 hover:shadow-lg">
+      <p className="text-xs font-semibold tracking-[0.14em] text-[var(--desk-muted)] uppercase">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+      {rate !== undefined ? (
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, currentColor 10%, transparent)" }}>
+          <div className="h-full rounded-full" style={{ width: `${rate ?? 0}%`, background: color }} />
+        </div>
+      ) : null}
+      <p className="mt-2 text-sm text-[var(--desk-muted)]">{detail}</p>
+      <p className="mt-2 text-sm font-medium" style={{ color }}>{action} <span className="inline-block transition group-hover:translate-x-0.5">→</span></p>
+    </Link>
   );
 }

@@ -28,12 +28,15 @@ function dayTitle(iso: string) {
 
 const tones: Record<AssignmentProgress, string> = { pending: "#f97316", submitted: "#3b82f6", reviewed: "#10b981" };
 
-export function AssignmentBoard({ batches, members, items }: { batches: TrainingBatch[]; members: BatchMember[]; items: ClassAssignment[] }) {
+export function AssignmentBoard({ batches, members, items, initialStudent = "" }: { batches: TrainingBatch[]; members: BatchMember[]; items: ClassAssignment[]; initialStudent?: string }) {
   const router = useRouter();
-  const [focus, setFocus] = useState<LearnerType | "dashboard">("dashboard");
+  // Opened from a student's page: go straight to that student's history.
+  const opened = members.find((member) => member.id === initialStudent);
+  const openedBatch = opened ? batches.find((batch) => batch.id === opened.batchId) : undefined;
+  const [focus, setFocus] = useState<LearnerType | "dashboard">(openedBatch ? openedBatch.learnerType : "dashboard");
   const [batchId, setBatchId] = useState<Record<LearnerType, string>>({
-    student: batches.find((batch) => batch.learnerType === "student")?.id || "",
-    professional: batches.find((batch) => batch.learnerType === "professional")?.id || "",
+    student: (openedBatch?.learnerType === "student" ? openedBatch.id : "") || batches.find((batch) => batch.learnerType === "student")?.id || "",
+    professional: (openedBatch?.learnerType === "professional" ? openedBatch.id : "") || batches.find((batch) => batch.learnerType === "professional")?.id || "",
   });
   const [title, setTitle] = useState<Record<LearnerType, string>>({ student: "", professional: "" });
   const [error, setError] = useState("");
@@ -131,6 +134,7 @@ export function AssignmentBoard({ batches, members, items }: { batches: Training
           onBack={() => setFocus("dashboard")}
           onSubmit={(event, date) => submit(event, focus, date)}
           onStatus={setStatus}
+          initialStudent={opened && openedBatch?.learnerType === focus ? opened.id : ""}
         />
       )}
     </div>
@@ -150,7 +154,9 @@ function AssignmentDesk({
   onBack,
   onSubmit,
   onStatus,
+  initialStudent = "",
 }: {
+  initialStudent?: string;
   audience: LearnerType;
   batches: TrainingBatch[];
   members: BatchMember[];
@@ -168,8 +174,8 @@ function AssignmentDesk({
   const theme = audienceTheme[audience];
   const selected = batchId || batches[0]?.id || "";
   const [focusDay, setFocusDay] = useState(todayIST());
-  const [span, setSpan] = useState<"daily" | "monthly" | "student">("daily");
-  const [studentId, setStudentId] = useState("");
+  const [span, setSpan] = useState<"daily" | "monthly" | "student">(initialStudent ? "student" : "daily");
+  const [studentId, setStudentId] = useState(initialStudent);
   const [month, setMonth] = useState(focusDay.slice(0, 7));
   const [clearing, setClearing] = useState("");
   const [clearError, setClearError] = useState("");

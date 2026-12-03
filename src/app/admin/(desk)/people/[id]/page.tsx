@@ -13,9 +13,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const batch = member ? batches.find((item) => item.id === member.batchId) : undefined;
   if (!member || !batch) notFound();
   await store.syncAssignments(batch.id);
-  const marks = (await store.listAttendance(batch.id)).filter((item) => item.memberId === member.id);
-  const fees = (await store.listFees()).filter((item) => item.memberId === member.id);
-  const assignments = (await store.listAssignments()).filter((item) => item.memberId === member.id);
+  // Read the three lists together rather than one after another.
+  const [allMarks, allFees, allAssignments] = await Promise.all([store.listAttendance(batch.id), store.listFees(), store.listAssignments()]);
+  const marks = allMarks.filter((item) => item.memberId === member.id);
+  const fees = allFees.filter((item) => item.memberId === member.id);
+  const assignments = allAssignments.filter((item) => item.memberId === member.id);
   const peers = batches.filter((item) => item.learnerType === batch.learnerType);
   return <PersonBoard member={member} batch={batch} batches={peers} marks={marks} fees={fees} assignments={assignments} />;
 }
