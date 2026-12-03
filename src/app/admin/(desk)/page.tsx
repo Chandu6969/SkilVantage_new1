@@ -20,6 +20,22 @@ export default async function AdminHome() {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Calcutta" });
   const real = registrations.filter((item) => !item.sample);
   const batchOf = (id: string) => batches.find((batch) => batch.id === id);
+  const [thisYear, thisMonth] = today.split("-").map(Number);
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const value = new Date(Date.UTC(thisYear!, thisMonth! - 6 + index, 1));
+    const key = value.toISOString().slice(0, 7);
+    const taken = pays.filter((pay) => pay.classDate.startsWith(key) && pay.kind !== "deducted").reduce((sum, pay) => sum + pay.amount, 0);
+    const cut = pays.filter((pay) => pay.classDate.startsWith(key) && pay.kind === "deducted").reduce((sum, pay) => sum + pay.amount, 0);
+    const counted = marks.filter((mark) => mark.date.startsWith(key) && mark.status !== "holiday");
+    return {
+      key,
+      label: value.toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" }),
+      fees: fees.filter((fee) => fee.paidOn.startsWith(key)).reduce((sum, fee) => sum + fee.amount, 0),
+      teacher: Math.max(0, taken - cut),
+      present: counted.filter((mark) => mark.status === "present" || mark.status === "late").length,
+      marked: counted.length,
+    };
+  });
 
   const data: OverviewData = {
     students: members.filter((member) => batchOf(member.batchId)?.learnerType === "student").length,
@@ -66,6 +82,7 @@ export default async function AdminHome() {
         course: teacher ? programName(teacher.course) : "Course",
       };
     }),
+    months,
   };
 
   return (

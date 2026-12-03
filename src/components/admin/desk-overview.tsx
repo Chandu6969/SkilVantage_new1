@@ -1,6 +1,7 @@
 "use client";
 
 import type { LearnerType } from "@/lib/types";
+import { AttendanceLine, CourseBars, FEE_COLORS, FeeDoughnut, MonthColumns, TeacherProgress, type MonthPoint } from "@/components/admin/overview-charts";
 
 export type OverviewFee = {
   at: string;
@@ -49,6 +50,7 @@ export type OverviewData = {
   leads: OverviewLead[];
   fees: OverviewFee[];
   teacherPays: OverviewPay[];
+  months: MonthPoint[];
 };
 
 function rupees(value: number) {
@@ -64,12 +66,10 @@ export function DeskOverview({ data }: { data: OverviewData }) {
   const teacherPaid = data.teacherPays.filter((pay) => pay.status === "paid").reduce((sum, pay) => sum + pay.amount, 0);
   const programTotal = data.programs.reduce((sum, item) => sum + item.count, 0);
   const activity = recentActivity(data);
-  const moneySlices = [
-    { label: "Cash", value: cash, color: "#10b981" },
-    { label: "Bank", value: bank, color: "#3b82f6" },
-    { label: "UPI", value: upi, color: "#f97316" },
-    { label: "Teacher paid", value: teacherPaid, color: "#8b5cf6" },
-    { label: "Still to pay", value: teacherDue, color: "#f43f5e" },
+  const feeSlices = [
+    { label: "Cash", value: cash, color: FEE_COLORS.cash },
+    { label: "Bank", value: bank, color: FEE_COLORS.bank },
+    { label: "UPI", value: upi, color: FEE_COLORS.upi },
   ];
   return (
     <section className="dash-board rounded-[28px] p-3 sm:p-5">
@@ -85,20 +85,28 @@ export function DeskOverview({ data }: { data: OverviewData }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <article className="dash-book rounded-3xl p-4 sm:p-5">
           <h2 className="text-lg font-semibold">Payments</h2>
-          <p className="dash-muted text-sm">Cash, bank, UPI, and what is still owed to teachers.</p>
-          <div className="mt-4 grid items-center gap-4 sm:grid-cols-[180px_1fr]">
-            <Donut slices={moneySlices} center={rupees(collected + teacherPaid + teacherDue)} caption="All money" />
-            <SliceList slices={moneySlices} format={(value) => rupees(value)} />
-          </div>
+          <p className="dash-muted text-sm">How learners paid their fees, and how much teacher pay is settled.</p>
+          <FeeDoughnut slices={feeSlices} total={collected} count={data.fees.length} />
+          <TeacherProgress paid={teacherPaid} due={teacherDue} />
         </article>
         <article className="dash-book rounded-3xl p-4 sm:p-5">
           <h2 className="text-lg font-semibold">Courses</h2>
-          <p className="dash-muted text-sm">A pie of who registered, in each course colour.</p>
-          <div className="mt-4 grid items-center gap-4 sm:grid-cols-[180px_1fr]">
-            <Pie slices={data.programs.map((item) => ({ label: item.name, value: item.count, color: item.to }))} />
-            <SliceList slices={data.programs.map((item) => ({ label: item.name, value: item.count, color: item.from }))} format={(value) => String(value)} />
-          </div>
-          <p className="dash-muted mt-3 text-xs">{programTotal} registered on the website</p>
+          <p className="dash-muted text-sm">Website registrations for each course, largest first.</p>
+          <CourseBars items={data.programs.map((item) => ({ label: item.name, value: item.count }))} />
+          <p className="dash-muted mt-4 text-xs">{programTotal} registered on the website</p>
+        </article>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <article className="dash-book rounded-3xl p-4 sm:p-5">
+          <h2 className="text-lg font-semibold">Money by month</h2>
+          <p className="dash-muted text-sm">Fees collected against teacher pay, last six months.</p>
+          <MonthColumns months={data.months} />
+        </article>
+        <article className="dash-book rounded-3xl p-4 sm:p-5">
+          <h2 className="text-lg font-semibold">Attendance by month</h2>
+          <p className="dash-muted text-sm">Share of marked classes attended, all batches, last six months.</p>
+          <AttendanceLine months={data.months} />
         </article>
       </div>
 
@@ -178,107 +186,6 @@ function GradientCard({ from, to, title, value, detail }: { from: string; to: st
       </div>
     </article>
   );
-}
-
-type Slice = { label: string; value: number; color: string };
-
-function SliceList({ slices, format }: { slices: Slice[]; format: (value: number) => string }) {
-  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
-  return (
-    <ul className="grid gap-2">
-      {slices.map((slice) => {
-        const share = total ? Math.round((slice.value / total) * 100) : 0;
-        return (
-          <li key={slice.label} className="flex items-center justify-between gap-3 text-sm">
-            <span className="flex items-center gap-2 font-medium">
-              <span className="size-3 rounded-full" style={{ background: slice.color }} />
-              {slice.label}
-            </span>
-            <span className="dash-muted">{format(slice.value)} · {share}%</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function Donut({ slices, center, caption }: { slices: Slice[]; center: string; caption: string }) {
-  const drawn = ringSlices(slices);
-  return (
-    <div className="mx-auto grid size-44 place-items-center">
-      <svg viewBox="0 0 160 160" className="col-start-1 row-start-1 size-44" role="img" aria-label={caption}>
-        <circle cx="80" cy="80" r="58" fill="none" stroke="var(--dash-track)" strokeWidth="22" />
-        {drawn.map((slice) => (
-          <circle
-            key={slice.label}
-            cx="80"
-            cy="80"
-            r="58"
-            fill="none"
-            stroke={slice.color}
-            strokeWidth="22"
-            strokeDasharray={`${slice.length} ${slice.rest}`}
-            strokeDashoffset={-slice.offset}
-            transform="rotate(-90 80 80)"
-          />
-        ))}
-      </svg>
-      <div className="col-start-1 row-start-1 px-6 text-center">
-        <p className="text-sm font-semibold leading-5">{center}</p>
-        <p className="dash-muted text-[0.65rem]">{caption}</p>
-      </div>
-    </div>
-  );
-}
-
-function Pie({ slices }: { slices: Slice[] }) {
-  const drawn = wedgeSlices(slices);
-  return (
-    <div className="mx-auto grid size-44 place-items-center">
-      <svg viewBox="0 0 160 160" className="col-start-1 row-start-1 size-44" role="img" aria-label="Course registrations">
-        <circle cx="80" cy="80" r="68" fill="var(--dash-track)" />
-        {drawn.map((slice) => (
-          <path key={slice.label} d={slice.d} fill={slice.color} />
-        ))}
-        <circle cx="80" cy="80" r="28" fill="var(--dash-hole)" />
-      </svg>
-    </div>
-  );
-}
-
-function ringSlices(slices: Slice[]) {
-  const active = slices.filter((slice) => slice.value > 0);
-  const total = active.reduce((sum, slice) => sum + slice.value, 0);
-  const circumference = 2 * Math.PI * 58;
-  let offset = 0;
-  return active.map((slice) => {
-    const length = Math.max(6, (slice.value / total) * circumference - 3);
-    const item = { ...slice, length, rest: circumference - length, offset };
-    offset += length + 3;
-    return item;
-  });
-}
-
-function wedgeSlices(slices: Slice[]) {
-  const active = slices.filter((slice) => slice.value > 0);
-  const total = active.reduce((sum, slice) => sum + slice.value, 0);
-  if (!total) return [];
-  let angle = -Math.PI / 2;
-  return active.map((slice) => {
-    const sweep = (slice.value / total) * Math.PI * 2;
-    const start = angle;
-    angle += sweep;
-    const radius = 68;
-    const x1 = 80 + radius * Math.cos(start);
-    const y1 = 80 + radius * Math.sin(start);
-    const x2 = 80 + radius * Math.cos(angle - 0.02);
-    const y2 = 80 + radius * Math.sin(angle - 0.02);
-    const large = sweep > Math.PI ? 1 : 0;
-    const d = sweep > Math.PI * 1.999
-      ? `M 80 ${80 - radius} A ${radius} ${radius} 0 1 1 79.99 ${80 - radius} Z`
-      : `M 80 80 L ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} Z`;
-    return { ...slice, d };
-  });
 }
 
 function recentActivity(data: OverviewData) {
