@@ -8,7 +8,7 @@ import type { AssignmentProgress, BatchMember, ClassAssignment, LearnerType, Tra
 import { audienceTheme, type Slice } from "@/components/admin/desk-charts";
 import { StageBar } from "@/components/admin/ring-panel";
 
-const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none";
+const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none [color-scheme:light]";
 
 function monthTitle(key: string) {
   const [year, month] = key.split("-").map(Number);

@@ -9,7 +9,7 @@ import { todayIST } from "@/lib/dates";
 import type { AttendanceMark, BatchMember, ClassAssignment, FeeKind, FeePayment, TrainingBatch } from "@/lib/types";
 import { audienceTheme, dayLabel, rupees } from "@/components/admin/desk-charts";
 
-const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none";
+const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none [color-scheme:light]";
 
 export function PersonBoard({
   member,
@@ -32,7 +32,7 @@ export function PersonBoard({
   const [error, setError] = useState("");
   const [pending, setPending] = useState("");
   const [amount, setAmount] = useState("");
-  const [kind, setKind] = useState<FeeKind>("cash");
+  const [kind, setKind] = useState<FeeKind>("upi");
   const [paidOn, setPaidOn] = useState(today);
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);

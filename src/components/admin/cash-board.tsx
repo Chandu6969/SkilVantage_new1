@@ -41,7 +41,7 @@ export function CashBoard({ book, entries, batches, people, teachers }: { book: 
   const [amount, setAmount] = useState("");
   const [party, setParty] = useState("");
   const [reference, setReference] = useState("");
-  const [mode, setMode] = useState<string>(CASH_MODES[2]);
+  const [mode, setMode] = useState<string>(CASH_MODES[1]);
   const [description, setDescription] = useState("");
   const [month, setMonth] = useState("");
   const [accountFilter, setAccountFilter] = useState<"all" | CashAccount>("all");
@@ -122,7 +122,7 @@ export function CashBoard({ book, entries, batches, people, teachers }: { book: 
     setAmount("");
     setParty("");
     setReference("");
-    setMode(CASH_MODES[2]);
+    setMode(CASH_MODES[1]);
     setDescription("");
   }
 

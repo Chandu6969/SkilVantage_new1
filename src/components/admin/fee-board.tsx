@@ -8,7 +8,7 @@ import type { BatchMember, FeeKind, FeePayment, LearnerType, TrainingBatch } fro
 import { audienceTheme, rupees, type Slice } from "@/components/admin/desk-charts";
 import { RingPanel } from "@/components/admin/ring-panel";
 
-const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none";
+const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none [color-scheme:light]";
 const kindColor: Record<FeeKind, string> = { cash: "#10b981", bank: "#3b82f6", upi: "#8b5cf6" };
 
 export function FeeBoard({ batches, members, fees }: { batches: TrainingBatch[]; members: BatchMember[]; fees: FeePayment[] }) {
@@ -20,7 +20,7 @@ export function FeeBoard({ batches, members, fees }: { batches: TrainingBatch[];
   });
   const [memberId, setMemberId] = useState<Record<LearnerType, string>>({ student: "", professional: "" });
   const [amount, setAmount] = useState<Record<LearnerType, string>>({ student: "", professional: "" });
-  const [kind, setKind] = useState<Record<LearnerType, FeeKind>>({ student: "cash", professional: "cash" });
+  const [kind, setKind] = useState<Record<LearnerType, FeeKind>>({ student: "upi", professional: "upi" });
   const [paidOn, setPaidOn] = useState<Record<LearnerType, string>>({ student: todayIST(), professional: todayIST() });
   const [note, setNote] = useState<Record<LearnerType, string>>({ student: "", professional: "" });
   const [error, setError] = useState("");

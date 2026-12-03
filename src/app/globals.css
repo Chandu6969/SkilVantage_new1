@@ -1096,3 +1096,15 @@
   .sv-glitter, .sv-spark { animation: none; }
 }
 @media print { .sv-sparks { display: none; } }
+
+/* Date fields: a clear, clickable calendar icon */
+.desk input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
+  border-radius: 6px;
+  padding: 3px;
+}
+.desk input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: rgb(20 150 124 / 0.14);
+}
