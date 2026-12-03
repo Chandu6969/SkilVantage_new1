@@ -41,7 +41,12 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
       if (filter === "unsent" && row.messaged) return false;
       if (filter === "absent" && !row.absentToday) return false;
       if (!needle) return true;
-      return row.fullName.toLowerCase().includes(needle) || row.phone.replace(/\D/g, "").includes(needle.replace(/\D/g, ""));
+      // Name: every word typed must appear in the name ("sri div" finds "Divya Sri").
+      const name = row.fullName.toLowerCase().replace(/\s+/g, " ");
+      if (needle.split(/\s+/).every((word) => name.includes(word))) return true;
+      // Number: only when digits were typed, otherwise an empty number matches everyone.
+      const digits = needle.replace(/\D/g, "");
+      return digits.length > 0 && row.phone.replace(/\D/g, "").includes(digits);
     });
   }, [filter, query, rows]);
 
