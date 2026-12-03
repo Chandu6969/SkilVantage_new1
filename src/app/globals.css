@@ -995,3 +995,57 @@
   .sv-burst, .sv-splash { display: none; }
   .sv-green-hit { box-shadow: none; }
 }
+/* ---------- Branded page loader (desk tab switches) ---------- */
+.sv-loader {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+  /* Fast switches finish before this shows, so quick tabs don't flicker. */
+  opacity: 0;
+  animation: sv-loader-in 260ms ease-out 180ms forwards;
+}
+.sv-loader-inner { display: grid; justify-items: center; gap: 0.55rem; }
+.sv-loader-logo {
+  width: 56px; height: 56px; border-radius: 9999px; background: #fff;
+  box-shadow: 0 0 0 0 rgb(20 150 124 / 0.35);
+  animation: sv-loader-pulse 1.8s ease-out infinite;
+}
+.sv-loader-word {
+  margin-top: 0.35rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  font-size: clamp(1.6rem, 3.2vw, 2.25rem);
+  letter-spacing: 0.32em;
+  padding-left: 0.32em; /* balance the trailing letter-spacing so it stays centred */
+  background: linear-gradient(100deg, var(--desk-teal, #14967c) 0%, var(--desk-teal, #14967c) 38%, #f3d48a 50%, var(--desk-teal, #14967c) 62%, var(--desk-teal, #14967c) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sv-loader-shine 1.9s ease-in-out infinite;
+}
+.sv-loader-tag { font-size: 0.66rem; letter-spacing: 0.34em; padding-left: 0.34em; color: var(--desk-muted, #5d6f68); }
+.sv-loader-track {
+  position: relative; overflow: hidden; margin-top: 0.6rem;
+  width: 168px; height: 3px; border-radius: 9999px;
+  background: color-mix(in srgb, var(--desk-teal, #14967c) 16%, transparent);
+}
+.sv-loader-track span {
+  position: absolute; inset-block: 0; left: 0; width: 38%; border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--desk-teal, #14967c), #c9a14a, transparent);
+  animation: sv-loader-run 1.25s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes sv-loader-in { to { opacity: 1; } }
+@keyframes sv-loader-shine { 0% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+@keyframes sv-loader-run { 0% { transform: translateX(-110%); } 100% { transform: translateX(290%); } }
+@keyframes sv-loader-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(20 150 124 / 0.35); }
+  70% { box-shadow: 0 0 0 14px rgb(20 150 124 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(20 150 124 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-loader { animation: none; opacity: 1; }
+  .sv-loader-logo, .sv-loader-word, .sv-loader-track span { animation: none; }
+  .sv-loader-word { background: none; color: var(--desk-teal, #14967c); }
+  .sv-loader-track span { width: 100%; }
+}
