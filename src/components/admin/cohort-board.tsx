@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { MeasureBars, RingPanel } from "@/components/admin/ring-panel";
 
 type Slice = { label: string; value: number; color: string };
 type Stamp = { at: string };
@@ -59,16 +60,16 @@ export function CohortBoard({
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <article className="rounded-3xl bg-white/70 p-4" style={{ border: "1px solid rgb(255 255 255 / 0.8)" }}>
           <h3 className="font-semibold">In each batch</h3>
-          <div className="mt-3 grid items-center gap-4 sm:grid-cols-[160px_1fr]">
-            <Ring slices={batches} />
-            <Legend slices={batches} />
+          <p className="text-xs" style={{ color: "#3d4a57" }}>Everyone currently in a batch</p>
+          <div className="mt-3">
+            <RingPanel slices={batches} sub={`${noun}s`} />
           </div>
         </article>
         <article className="rounded-3xl bg-white/70 p-4" style={{ border: "1px solid rgb(255 255 255 / 0.8)" }}>
           <h3 className="font-semibold capitalize">This {range}</h3>
-          <div className="mt-3 grid items-center gap-4 sm:grid-cols-[160px_1fr]">
-            <Ring slices={movement} />
-            <Legend slices={movement} />
+          <p className="text-xs" style={{ color: "#3d4a57" }}>Activity in the period. One person can appear in more than one row.</p>
+          <div className="mt-4">
+            <MeasureBars key={range} rows={movement} />
           </div>
         </article>
       </div>
@@ -85,45 +86,6 @@ export function CohortBoard({
         </ul>
       </div>
     </section>
-  );
-}
-
-function Legend({ slices }: { slices: Slice[] }) {
-  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
-  return (
-    <ul className="grid gap-2">
-      {slices.map((slice) => (
-        <li key={slice.label} className="flex items-center justify-between gap-3 text-sm">
-          <span className="flex items-center gap-2 font-medium"><span className="size-3 rounded-full" style={{ background: slice.color }} />{slice.label}</span>
-          <span style={{ color: "#3d4a57" }}>{slice.value}{total ? ` · ${Math.round((slice.value / total) * 100)}%` : ""}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Ring({ slices }: { slices: Slice[] }) {
-  const active = slices.filter((slice) => slice.value > 0);
-  const total = active.reduce((sum, slice) => sum + slice.value, 0);
-  const circumference = 2 * Math.PI * 52;
-  let offset = 0;
-  return (
-    <div className="mx-auto grid size-36 place-items-center">
-      <svg viewBox="0 0 140 140" className="col-start-1 row-start-1 size-36" role="img" aria-label="Chart">
-        <circle cx="70" cy="70" r="52" fill="none" stroke="#e7f6ee" strokeWidth="18" />
-        {total
-          ? active.map((slice) => {
-            const length = Math.max(8, (slice.value / total) * circumference - 3);
-            const node = (
-              <circle key={slice.label} cx="70" cy="70" r="52" fill="none" stroke={slice.color} strokeWidth="18" strokeDasharray={`${length} ${circumference - length}`} strokeDashoffset={-offset} transform="rotate(-90 70 70)" />
-            );
-            offset += length + 3;
-            return node;
-          })
-          : null}
-      </svg>
-      <p className="col-start-1 row-start-1 text-xl font-semibold">{slices.reduce((sum, slice) => sum + slice.value, 0)}</p>
-    </div>
   );
 }
 

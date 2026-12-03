@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { todayIST } from "@/lib/dates";
 import type { BatchMember, FeeKind, FeePayment, LearnerType, TrainingBatch } from "@/lib/types";
-import { Legend, Ring, audienceTheme, rupees, type Slice } from "@/components/admin/desk-charts";
+import { audienceTheme, rupees, type Slice } from "@/components/admin/desk-charts";
+import { RingPanel } from "@/components/admin/ring-panel";
 
 const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none";
 const kindColor: Record<FeeKind, string> = { cash: "#10b981", bank: "#3b82f6", upi: "#8b5cf6" };
@@ -83,9 +84,8 @@ export function FeeBoard({ batches, members, fees }: { batches: TrainingBatch[];
                   <h2 className="mt-1 text-2xl font-semibold">{rupees(collected)}</h2>
                   <p className="mt-1 text-sm text-white/85">{paidPeople} of {people.length} have paid</p>
                 </div>
-                <div className="grid items-center gap-3 p-4 sm:grid-cols-[150px_1fr]">
-                  <Ring slices={slices} caption={paidPeople ? String(paidPeople) : "0"} />
-                  <Legend slices={slices} />
+                <div className="p-4">
+                  <RingPanel slices={slices} format={rupees} center={paidPeople} sub={`of ${people.length} paid`} />
                 </div>
                 <div className="px-4 pb-4">
                   <button type="button" onClick={() => setFocus(key)} className="h-11 rounded-xl px-4 text-sm font-medium text-white" style={{ background: theme.from }}>
@@ -166,9 +166,8 @@ function FeeDesk(props: {
       <div className="grid gap-4 p-4 sm:p-5">
         {props.batches.length === 0 ? <p className="rounded-2xl bg-white/70 px-4 py-6 text-sm">No {theme.title.toLowerCase()} batch yet.</p> : (
           <>
-            <div className="grid items-center gap-4 rounded-2xl bg-white/75 p-4 sm:grid-cols-[150px_1fr]">
-              <Ring slices={slices} caption={rupees(slices.reduce((sum, slice) => sum + slice.value, 0))} />
-              <Legend slices={slices} />
+            <div className="rounded-2xl bg-white/75 p-4">
+              <RingPanel slices={slices} format={rupees} sub="collected" />
             </div>
             <form onSubmit={props.onSubmit} className="grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-2">
               <label className="text-sm">Batch<select value={selected} onChange={(event) => props.onBatch(event.target.value)} className={field}>{props.batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}</select></label>

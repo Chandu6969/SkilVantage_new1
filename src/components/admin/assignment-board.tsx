@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { todayIST } from "@/lib/dates";
 import type { AssignmentProgress, BatchMember, ClassAssignment, LearnerType, TrainingBatch } from "@/lib/types";
-import { Legend, Ring, audienceTheme, type Slice } from "@/components/admin/desk-charts";
+import { audienceTheme, type Slice } from "@/components/admin/desk-charts";
+import { StageBar } from "@/components/admin/ring-panel";
 
 const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none";
 
@@ -104,9 +105,8 @@ export function AssignmentBoard({ batches, members, items }: { batches: Training
                   <p className="text-xs font-semibold tracking-[0.16em] uppercase">{theme.title}</p>
                   <h2 className="mt-1 text-2xl font-semibold">{people} people · {count.pending + count.submitted + count.reviewed} assignments</h2>
                 </div>
-                <div className="grid items-center gap-3 p-4 sm:grid-cols-[150px_1fr]">
-                  <Ring slices={slices} />
-                  <Legend slices={slices} />
+                <div className="p-4">
+                  <StageBar slices={slices} done={count.submitted + count.reviewed} doneLabel="handed in" />
                 </div>
                 <div className="px-4 pb-4">
                   <button type="button" onClick={() => setFocus(key)} className="h-11 rounded-xl px-4 text-sm font-medium text-white" style={{ background: theme.from }}>
@@ -278,9 +278,8 @@ function AssignmentDesk({
       <div className="grid gap-4 p-4 sm:p-5">
         {batches.length === 0 ? <p className="rounded-2xl bg-white/70 px-4 py-6 text-sm">No {theme.title.toLowerCase()} batch yet.</p> : (
           <>
-            <div className="grid items-center gap-4 rounded-2xl bg-white/75 p-4 sm:grid-cols-[150px_1fr]">
-              <Ring slices={slices} />
-              <Legend slices={slices} />
+            <div className="rounded-2xl bg-white/75 p-4">
+              <StageBar slices={slices} done={slices.filter((slice) => slice.label !== "Pending").reduce((sum, slice) => sum + slice.value, 0)} doneLabel="handed in" />
             </div>
             {span === "student" ? (
               <div className="grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-2">

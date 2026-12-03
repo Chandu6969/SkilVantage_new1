@@ -7,7 +7,8 @@ import { Pencil, Trash2 } from "lucide-react";
 import { displayPhone } from "@/lib/batches";
 import { todayIST } from "@/lib/dates";
 import type { AssignmentProgress, AttendanceMark, BatchMember, ClassAssignment, FeeKind, FeePayment, TrainingBatch } from "@/lib/types";
-import { Legend, Ring, audienceTheme, dayLabel, rupees, type Slice } from "@/components/admin/desk-charts";
+import { audienceTheme, dayLabel, rupees, type Slice } from "@/components/admin/desk-charts";
+import { RingPanel } from "@/components/admin/ring-panel";
 
 const field = "mt-1 h-11 w-full rounded-xl border border-black/10 bg-white/80 px-3 text-sm text-[#14211c] outline-none";
 const tones: Record<AssignmentProgress, string> = { pending: "#f97316", submitted: "#3b82f6", reviewed: "#10b981" };
@@ -193,9 +194,9 @@ export function PersonBoard({
       ) : null}
       {error ? <p className="text-sm text-red-300">{error}</p> : null}
       <div className="grid gap-4 lg:grid-cols-3">
-        <ChartCard title="Attendance" slices={attendance} caption={present + absent ? `${Math.round((present / (present + absent)) * 100)}%` : "0%"} />
-        <ChartCard title="Payments" slices={payments} caption={rupees(collected)} />
-        <ChartCard title="Assignments" slices={work} />
+        <ChartCard title="Attendance" slices={attendance} ring={{ center: present + absent ? Math.round((present / (present + absent)) * 100) : 0, centerFormat: (value) => `${value}%`, sub: "present" }} />
+        <ChartCard title="Payments" slices={payments} ring={{ format: rupees, sub: "collected" }} />
+        <ChartCard title="Assignments" slices={work} ring={{ sub: "assignments" }} />
       </div>
       <section className="rounded-3xl p-4" style={{ background: theme.wash, color: theme.from }}>
         <h2 className="text-lg font-semibold">Attendance days</h2>
@@ -319,13 +320,12 @@ function paymentMonths(fees: FeePayment[], today: string): Slice[] {
   }));
 }
 
-function ChartCard({ title, slices, caption }: { title: string; slices: Slice[]; caption?: string }) {
+function ChartCard({ title, slices, ring = {} }: { title: string; slices: Slice[]; ring?: Partial<Pick<React.ComponentProps<typeof RingPanel>, "center" | "centerFormat" | "format" | "sub">> }) {
   return (
     <article className="rounded-3xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4 text-[var(--desk-text)]">
       <h2 className="font-semibold">{title}</h2>
-      <div className="mt-3 grid items-center gap-3">
-        <Ring slices={slices} caption={caption} />
-        <Legend slices={slices} />
+      <div className="mt-3">
+        <RingPanel stack slices={slices} {...ring} />
       </div>
     </article>
   );

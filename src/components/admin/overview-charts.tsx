@@ -27,7 +27,7 @@ function prefersStill() {
  * True once the chart is on screen while the browser tab is visible.
  * Plays once each time the page is opened; background data refreshes don't replay it.
  */
-function useReveal<T extends Element>(): [RefObject<T | null>, boolean, boolean] {
+export function useReveal<T extends Element>(): [RefObject<T | null>, boolean, boolean] {
   const ref = useRef<T>(null);
   const [shown, setShown] = useState(false);
   const [still, setStill] = useState(false);
@@ -71,20 +71,26 @@ function useReveal<T extends Element>(): [RefObject<T | null>, boolean, boolean]
   return [ref, shown, still];
 }
 
-function useCountUp(target: number, run: boolean, still: boolean, duration = 900) {
+export function useCountUp(target: number, run: boolean, still: boolean, duration = 900) {
   const [value, setValue] = useState(0);
+  const from = useRef(0);
   useEffect(() => {
     if (!run) return;
     if (still) {
+      from.current = target;
       setValue(target);
       return;
     }
+    // Count from wherever the number is now, so later data changes glide instead of restarting at 0.
+    const begin = from.current;
     let frame = 0;
     const start = performance.now();
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      setValue(Math.round(target * eased));
+      const next = Math.round(begin + (target - begin) * eased);
+      from.current = next;
+      setValue(next);
       if (t < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
