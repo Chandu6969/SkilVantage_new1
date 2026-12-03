@@ -57,7 +57,12 @@ export function DeskShell({ role, children }: { role: string; children: React.Re
                 <span className="desk-skil">SKIL</span>
                 <span className="text-white">VANTAGE</span>
               </span>
-              <span className="block text-[0.62rem] tracking-[0.22em] text-white/50">NEW BATCH</span>
+              <span className="sv-glitter-wrap">
+                <span className="sv-glitter">LEARN · PRACTICE · GROW</span>
+                <span className="sv-sparks" aria-hidden="true">
+                  {Array.from({ length: 8 }, (_, index) => <span key={index} className="sv-spark" />)}
+                </span>
+              </span>
             </span>
           </Link>
           <button type="button" className="rounded-lg border border-white/15 px-3 py-1 text-sm lg:hidden" onClick={() => setOpen((value) => !value)}>

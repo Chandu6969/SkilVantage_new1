@@ -1049,3 +1049,50 @@
   .sv-loader-word { background: none; color: var(--desk-teal, #14967c); }
   .sv-loader-track span { width: 100%; }
 }
+
+/* ---------- Sidebar tagline: glitter sparkle gradient ---------- */
+.sv-glitter-wrap { position: relative; display: inline-block; margin-top: 0.15rem; }
+.sv-glitter {
+  display: block;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+  background: linear-gradient(135deg, #ffd700 0%, #ff69b4 25%, #da70d6 50%, #ff6347 75%, #ffd700 100%);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: sv-glitter 3s ease-in-out infinite;
+  filter: drop-shadow(0 0 3px #ffd70055) drop-shadow(0 0 8px #ff69b430);
+}
+.sv-sparks { position: absolute; inset: -5px -6px; pointer-events: none; }
+.sv-spark {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 40%, #ffd70060 100%);
+  animation: sv-spark 2s ease-in-out infinite;
+}
+.sv-spark:nth-child(1) { top: 0; left: 4%; width: 4px; height: 4px; animation-delay: 0s; }
+.sv-spark:nth-child(2) { top: 8%; left: 82%; animation-delay: -0.4s; }
+.sv-spark:nth-child(3) { top: 78%; left: 14%; animation-delay: -0.8s; }
+.sv-spark:nth-child(4) { top: 85%; left: 92%; width: 4px; height: 4px; animation-delay: -1.2s; }
+.sv-spark:nth-child(5) { top: 40%; left: 99%; width: 2px; height: 2px; animation-delay: -1.6s; }
+.sv-spark:nth-child(6) { top: 45%; left: -2%; animation-delay: -0.2s; }
+.sv-spark:nth-child(7) { top: -4%; left: 50%; animation-delay: -0.6s; }
+.sv-spark:nth-child(8) { top: 95%; left: 56%; width: 2px; height: 2px; animation-delay: -1s; }
+@keyframes sv-glitter {
+  0%, 100% { background-position: 0% 0%; filter: drop-shadow(0 0 3px #ffd70055) drop-shadow(0 0 8px #ff69b430); }
+  50% { background-position: 100% 100%; filter: drop-shadow(0 0 6px #ffd70090) drop-shadow(0 0 14px #ff69b460); }
+}
+@keyframes sv-spark {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.8) rotate(45deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-glitter, .sv-spark { animation: none; }
+}
+@media print { .sv-sparks { display: none; } }
