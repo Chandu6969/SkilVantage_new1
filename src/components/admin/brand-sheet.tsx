@@ -157,6 +157,10 @@ const marks: Record<string, { color: string; bg: string }> = {
   "late join": { color: "#6b2fa0", bg: "#f3ebfb" },
   h: { color: "#1f5f8b", bg: "#e7f1f8" },
   holiday: { color: "#1f5f8b", bg: "#e7f1f8" },
+  cc: { color: "#475569", bg: "#eceff3" },
+  "class cancelled": { color: "#475569", bg: "#eceff3" },
+  nc: { color: "#0f6b60", bg: "#e3f4f1" },
+  "no class": { color: "#0f6b60", bg: "#e3f4f1" },
   submitted: { color: "#1f5f8b", bg: "#e7f1f8" },
 };
 

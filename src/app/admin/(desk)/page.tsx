@@ -2,6 +2,7 @@ import { DeskHeader, DeskTitle } from "@/components/admin/desk-header";
 import { DeskOverview, type OverviewData } from "@/components/admin/desk-overview";
 import { programChoices, programLook, programName } from "@/lib/palette";
 import { getStore } from "@/lib/store";
+import { isOffDay } from "@/lib/class-days";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function AdminHome() {
     const key = value.toISOString().slice(0, 7);
     const taken = pays.filter((pay) => pay.classDate.startsWith(key) && pay.kind !== "deducted").reduce((sum, pay) => sum + pay.amount, 0);
     const cut = pays.filter((pay) => pay.classDate.startsWith(key) && pay.kind === "deducted").reduce((sum, pay) => sum + pay.amount, 0);
-    const counted = marks.filter((mark) => mark.date.startsWith(key) && mark.status !== "holiday");
+    const counted = marks.filter((mark) => mark.date.startsWith(key) && !isOffDay(mark.status));
     return {
       key,
       label: value.toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" }),

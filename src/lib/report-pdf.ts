@@ -61,6 +61,7 @@ function statusColor(value: string): Rgb | null {
   if (key === "lj" || key.startsWith("late")) return hex("7e22ce");
   if (key === "l" || key.startsWith("leave") || key === "pending" || key === "due") return hex("b45309");
   if (key === "h" || key.startsWith("holiday") || key === "submitted") return hex("0369a1");
+  if (key === "cc" || key === "nc" || key.startsWith("class cancelled") || key.startsWith("no class")) return hex("475569");
   if (key === "taken" || key === "active") return hex("047857");
   if (key === "wo" || key === "-" || key === "—" || key.startsWith("not")) return hex("64748b");
   return null;

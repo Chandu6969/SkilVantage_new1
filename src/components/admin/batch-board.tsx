@@ -382,7 +382,7 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
               <div className="mt-4 flex flex-wrap gap-2">
                 <select
                   aria-label={`Attendance for ${member.fullName}`}
-                  value={attendance[member.id] === "holiday" ? "holiday" : attendance[member.id] || ""}
+                  value={attendance[member.id] || ""}
                   onChange={(event) => void markToday(member, event.target.value)}
                   className={attendance[member.id] ? "h-9 rounded-full border border-white bg-white px-3 text-sm font-medium outline-none" : "h-9 rounded-full border border-white/55 bg-transparent px-3 text-sm text-white outline-none"}
                   style={{ color: attendance[member.id] ? look.from : undefined, colorScheme: attendance[member.id] ? "light" : "dark" }}
@@ -393,6 +393,8 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
                   <option value="leave">Leave</option>
                   <option value="late">Late join</option>
                   {attendance[member.id] === "holiday" ? <option value="holiday">Holiday</option> : null}
+                  {attendance[member.id] === "cancelled" ? <option value="cancelled">Class cancelled</option> : null}
+                  {attendance[member.id] === "noclass" ? <option value="noclass">No class</option> : null}
                 </select>
               </div>
             </li>

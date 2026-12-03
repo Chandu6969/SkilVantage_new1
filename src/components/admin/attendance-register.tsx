@@ -2,14 +2,14 @@ import Link from "next/link";
 import { LogoBadge, serif } from "@/components/admin/brand-sheet";
 import { PrintButton } from "@/components/admin/print-button";
 
-export type RegisterCode = "P" | "A" | "L" | "LJ" | "H" | "–";
+export type RegisterCode = "P" | "A" | "L" | "LJ" | "H" | "CC" | "NC" | "–";
 
 export type RegisterStudent = {
   name: string;
   sub: string;
   monthPct: number;
   trainingPct: number;
-  counts: { P: number; A: number; L: number; LJ: number; H: number };
+  counts: { P: number; A: number; L: number; LJ: number; H: number; CC: number; NC: number };
   cells: { day: number; code: RegisterCode }[];
 };
 
@@ -19,6 +19,8 @@ const cellLook: Record<RegisterCode, { bg: string; ink: string }> = {
   L: { bg: "#f8edcc", ink: "#8a5a00" },
   LJ: { bg: "#efe6fa", ink: "#6b2fa0" },
   H: { bg: "#e6e7ea", ink: "#3f4652" },
+  CC: { bg: "#eceff3", ink: "#475569" },
+  NC: { bg: "#e3f4f1", ink: "#0f6b60" },
   "–": { bg: "#ffffff", ink: "#7a8591" },
 };
 
@@ -73,6 +75,8 @@ export function AttendanceRegister({
                 <p className="text-[0.8rem] font-bold text-[#172554]">
                   Month {student.monthPct}% • Training {student.trainingPct}% • P {student.counts.P} • A {student.counts.A} • L {student.counts.L}
                   {student.counts.LJ ? ` • LJ ${student.counts.LJ}` : ""} • H {student.counts.H}
+                  {student.counts.CC ? ` • CC ${student.counts.CC}` : ""}
+                  {student.counts.NC ? ` • NC ${student.counts.NC}` : ""}
                 </p>
               </div>
               {student.sub ? <p className="mt-1 text-[0.7rem] font-bold text-[#0b7a72]">{student.sub}</p> : null}
@@ -93,7 +97,7 @@ export function AttendanceRegister({
         </div>
 
         <footer className="mt-3 text-center text-[0.68rem] text-[#55606b]" style={serif}>
-          P = Present • A = Absent • L = Leave • LJ = Late join • H = Holiday or Sunday • Attendance % counts P and LJ out of P, LJ, A and L • Skilvantage
+          P = Present • A = Absent • L = Leave • LJ = Late join • H = Holiday or Sunday • CC = Class cancelled • NC = No class • Attendance % counts P and LJ out of P, LJ, A and L • Skilvantage
         </footer>
       </div>
     </div>

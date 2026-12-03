@@ -2,6 +2,7 @@ import { assignmentId, attendanceId, feeId, teacherNoteId } from "@/lib/ids";
 import { assertSameOrigin, json, readJson } from "@/lib/security";
 import { getStore } from "@/lib/store";
 import { sessionFromRequest } from "@/lib/auth";
+import { isDayStatus, isOffDay } from "@/lib/class-days";
 import type { AssignmentProgress, AttendanceMark, ClassAssignment, ClassDayStatus, FeeKind } from "@/lib/types";
 
 async function guard(req: Request) {
@@ -24,7 +25,7 @@ export async function postAttendance(req: Request) {
   const batchId = String(data.batchId || "");
   const memberId = String(data.memberId || "");
   const date = day(data.date);
-  const status = data.status === "present" || data.status === "absent" || data.status === "leave" || data.status === "holiday" || data.status === "late" ? data.status : "";
+  const status = isDayStatus(data.status) ? data.status : "";
   const batch = await getStore().getBatch(batchId);
   const members = batch ? await getStore().listMembers(batchId) : [];
   if (!batch || !members.some((member) => member.id === memberId) || !date) {
@@ -65,7 +66,7 @@ export async function postAttendanceMarks(req: Request) {
     const memberId = String(row.memberId || "");
     const date = day(row.date);
     const status = row.status;
-    if (!members.has(memberId) || !date || (status !== "present" && status !== "absent" && status !== "leave" && status !== "late" && status !== "holiday")) {
+    if (!members.has(memberId) || !date || !isDayStatus(status)) {
       rejected.push(index);
       return;
     }
@@ -83,6 +84,7 @@ export async function postHoliday(req: Request) {
   if (!body.ok || !body.data || typeof body.data !== "object") return json({ ok: false, error: "Choose the day to mark as a holiday." }, 400);
   const data = body.data as { date?: unknown; people?: unknown };
   const date = day(data.date);
+  const kind = isOffDay(String((data as { kind?: unknown }).kind || "holiday")) ? (String((data as { kind?: unknown }).kind || "holiday") as "holiday" | "cancelled" | "noclass") : "holiday";
   const people = Array.isArray(data.people) ? data.people.slice(0, 400) : [];
   if (!date || people.length === 0) return json({ ok: false, error: "Choose the day and the batch to mark as a holiday." }, 400);
   const batches = await getStore().listBatches();
@@ -100,7 +102,7 @@ export async function postHoliday(req: Request) {
       batchId,
       memberId,
       date,
-      status: "holiday",
+      status: kind,
       createdAt,
     });
     saved += 1;

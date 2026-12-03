@@ -16,6 +16,7 @@ function statusClass(value: string) {
   if (key === "lj" || key.startsWith("late")) return "text-[#7e22ce]";
   if (key === "l" || key.startsWith("leave") || key === "pending" || key === "due") return "text-[#b45309]";
   if (key === "h" || key.startsWith("holiday") || key === "submitted") return "text-[#0369a1]";
+  if (key === "cc" || key === "nc" || key.startsWith("class cancelled") || key.startsWith("no class")) return "text-[#475569]";
   if (key === "wo" || key === "—" || key === "-") return "text-[#64748b]";
   return "text-[#64748b]";
 }

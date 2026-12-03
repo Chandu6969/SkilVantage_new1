@@ -1,3 +1,4 @@
+import { isOffDay } from "@/lib/class-days";
 import { getProgram } from "@/lib/content";
 import { programChoices } from "@/lib/palette";
 import type { AttendanceMark, BatchMember, CashEntry, ClassAssignment, FeePayment, Registration } from "@/lib/types";
@@ -98,7 +99,7 @@ export function buildStudentProfile(input: {
   const lastInstalment = [...fees].sort((a, b) => a.paidOn.localeCompare(b.paidOn)).at(-1)?.amount || 0;
   const unpaidToDate = payments.filter((row) => !row.paid && row.month <= thisMonth && row.month >= courseStart).length;
 
-  const rated = marks.filter((mark) => mark.status !== "holiday");
+  const rated = marks.filter((mark) => !isOffDay(mark.status));
   const present = rated.filter((mark) => mark.status === "present" || mark.status === "late").length;
   const absent = rated.filter((mark) => mark.status === "absent").length;
   const leave = rated.filter((mark) => mark.status === "leave").length;

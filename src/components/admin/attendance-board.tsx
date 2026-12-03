@@ -1,5 +1,6 @@
 "use client";
 
+import { OFF_DAY_LABEL, OFF_DAY_STATUSES, isDayStatus, isOffDay, type OffDayStatus } from "@/lib/class-days";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,12 +19,14 @@ const pill: Record<Cell, { label: string; className: string }> = {
   leave: { label: "L", className: "bg-[#fbbf24] text-[#451a03]" },
   late: { label: "LJ", className: "bg-[#c084fc] text-[#3b0764]" },
   holiday: { label: "H", className: "bg-[#38bdf8] text-[#082f49]" },
+  cancelled: { label: "CC", className: "bg-[#94a3b8] text-[#0f172a]" },
+  noclass: { label: "NC", className: "bg-[#5eead4] text-[#042f2e]" },
   off: { label: "WO", className: "bg-[#c4b5fd] text-[#2e1065]" },
   open: { label: "—", className: "bg-[#31384c] text-[#a7b0c4]" },
 };
 
 function asMark(status: ClassDayStatus | undefined): ClassDayStatus | "" {
-  return status === "present" || status === "absent" || status === "leave" || status === "late" || status === "holiday" ? status : "";
+  return isDayStatus(status) ? status : "";
 }
 
 type Choice = ClassDayStatus | "";
@@ -34,6 +37,8 @@ const markName: Record<ClassDayStatus, string> = {
   leave: "on leave",
   late: "late join",
   holiday: "holiday",
+  cancelled: "class cancelled",
+  noclass: "no class",
 };
 
 
@@ -158,7 +163,7 @@ export function AttendanceBoard({
   }, [audience, batchId, batchOf, members, query]);
 
   const totals = useMemo(() => {
-    const tally = { present: 0, absent: 0, leave: 0, late: 0, holiday: 0, open: 0, off: 0 };
+    const tally = { present: 0, absent: 0, leave: 0, late: 0, holiday: 0, cancelled: 0, noclass: 0, open: 0, off: 0 };
     for (const member of roster) {
       for (const day of days) {
         if (day.iso > today) continue;
@@ -226,26 +231,27 @@ export function AttendanceBoard({
     router.refresh();
   }
 
-  async function markHoliday() {
+  async function markDay(kind: OffDayStatus) {
     if (roster.length === 0) return;
-    const sure = window.confirm(`Mark ${longDay(day)} as a holiday for everyone in this list?`);
+    const name = OFF_DAY_LABEL[kind].toLowerCase();
+    const sure = window.confirm(`Mark ${longDay(day)} as "${name}" for everyone in this list? It won't count for or against anyone's attendance.`);
     if (!sure) return;
     setPending("holiday");
     setError("");
     const response = await fetch("/api/v1/admin/attendance/holiday", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date: day, people: roster.map((member) => ({ batchId: member.batchId, memberId: member.id })) }),
+      body: JSON.stringify({ date: day, kind, people: roster.map((member) => ({ batchId: member.batchId, memberId: member.id })) }),
     });
     const data = (await response.json()) as { ok?: boolean; error?: string };
     setPending("");
     if (!response.ok || !data.ok) {
-      setError(data.error || "Could not mark this day as a holiday.");
+      setError(data.error || `Could not mark this day as ${name}.`);
       return;
     }
     setOverrides((currentMarks) => {
       const next = { ...currentMarks };
-      for (const member of roster) next[`${member.id}|${day}`] = "holiday";
+      for (const member of roster) next[`${member.id}|${day}`] = kind;
       return next;
     });
     router.refresh();
@@ -368,7 +374,7 @@ export function AttendanceBoard({
             onPrevious={() => moveDay(-1)}
             onNext={() => moveDay(1)}
             onMark={saveMark}
-            onHoliday={() => void markHoliday()}
+            onDay={(kind) => void markDay(kind)}
           />
         ) : (
           <>
@@ -591,7 +597,7 @@ function DailyReport({
   onPrevious,
   onNext,
   onMark,
-  onHoliday,
+  onDay,
 }: {
   day: string;
   roster: BatchMember[];
@@ -602,14 +608,15 @@ function DailyReport({
   onPrevious: () => void;
   onNext: () => void;
   onMark: (member: BatchMember, iso: string, status: Choice) => void;
-  onHoliday: () => void;
+  onDay: (kind: OffDayStatus) => void;
 }) {
   const present = roster.filter((member) => statusOf(member.id) === "present").length;
   const absent = roster.filter((member) => statusOf(member.id) === "absent").length;
   const leave = roster.filter((member) => statusOf(member.id) === "leave").length;
   const late = roster.filter((member) => statusOf(member.id) === "late").length;
   const holiday = roster.filter((member) => statusOf(member.id) === "holiday").length;
-  const unmarked = Math.max(roster.length - present - absent - leave - late - holiday, 0);
+  const noClass = roster.filter((member) => statusOf(member.id) === "cancelled" || statusOf(member.id) === "noclass").length;
+  const unmarked = Math.max(roster.length - present - absent - leave - late - holiday - noClass, 0);
   const marked = present + late + absent + leave;
   const rate = marked ? Math.round(((present + late) / marked) * 100) : 0;
   return (
@@ -624,7 +631,21 @@ function DailyReport({
             <Download className="size-3.5" aria-hidden="true" />
             Print daily report
           </Link>
-          <button type="button" disabled={pending !== "" || roster.length === 0} onClick={onHoliday} className="h-9 rounded-lg bg-[#38bdf8] px-3 text-xs font-semibold text-[#082f49] disabled:opacity-50">Mark holiday</button>
+          <label className="sr-only" htmlFor="mark-whole-day">Mark the whole day</label>
+          <select
+            id="mark-whole-day"
+            value=""
+            disabled={pending !== "" || roster.length === 0}
+            onChange={(event) => {
+              const kind = event.target.value;
+              if (isOffDay(kind)) onDay(kind);
+            }}
+            className="h-9 cursor-pointer rounded-lg bg-[#38bdf8] px-3 text-xs font-semibold text-[#082f49] outline-none disabled:opacity-50"
+            style={{ colorScheme: "light" }}
+          >
+            <option value="">Mark whole day</option>
+            {OFF_DAY_STATUSES.map((kind) => <option key={kind} value={kind}>{OFF_DAY_LABEL[kind]}</option>)}
+          </select>
           <button type="button" aria-label="Previous day" onClick={onPrevious} className="grid size-9 place-items-center rounded-lg bg-[#232a3d] text-[#d5dced]">
             <ChevronLeft className="size-4" />
           </button>
@@ -639,6 +660,7 @@ function DailyReport({
         <Stat label="Leave" value={leave} hint="Approved leave" tone="text-amber-300" />
         <Stat label="Late join" value={late} hint="Joined after the start" tone="text-fuchsia-300" />
         <Stat label="Holiday" value={holiday} hint="Holiday marks" tone="text-sky-300" />
+        <Stat label="Cancelled / no class" value={noClass} hint="Not counted in attendance" tone="text-teal-300" />
         <Stat label="Not marked" value={unmarked} hint="Still open today" tone="text-[#d5dced]" />
         <Stat label="Attendance" value={`${rate}%`} hint={marked ? `${marked} class marks` : "No class marks yet"} tone="text-[#c4b5fd]" />
       </div>
@@ -660,7 +682,7 @@ function DailyReport({
                 value={status}
                 onChange={(event) => {
                   const next = event.target.value;
-                  if (next === "" || next === "present" || next === "absent" || next === "leave" || next === "late") onMark(member, day, next);
+                  if (next === "" || isDayStatus(next)) onMark(member, day, next);
                 }}
                 className="h-9 rounded-xl bg-[#141824] px-3 text-sm text-white outline-none"
                 style={{ colorScheme: "dark" }}
@@ -670,7 +692,9 @@ function DailyReport({
                 <option value="absent">Absent</option>
                 <option value="leave">Leave</option>
                 <option value="late">Late join</option>
-                {status === "holiday" ? <option value="holiday">Holiday</option> : null}
+                <optgroup label="Whole day">
+                  {OFF_DAY_STATUSES.map((kind) => <option key={kind} value={kind}>{OFF_DAY_LABEL[kind]}</option>)}
+                </optgroup>
               </select>
             </li>
           );
@@ -712,6 +736,7 @@ function Summary({
     let leave = 0;
     let late = 0;
     let holiday = 0;
+    let noClass = 0;
     for (const member of people) {
       for (const day of days) {
         if (day.iso > today) continue;
@@ -721,9 +746,10 @@ function Summary({
         if (cell === "leave") leave += 1;
         if (cell === "late") late += 1;
         if (cell === "holiday") holiday += 1;
+        if (cell === "cancelled" || cell === "noclass") noClass += 1;
       }
     }
-    return { key, people: people.length, present, absent, leave, late, holiday };
+    return { key, people: people.length, present, absent, leave, late, holiday, noClass };
   }).filter((group) => group.people > 0);
 
   return (
@@ -734,6 +760,7 @@ function Summary({
         <Stat label="Leave" value={totals.leave} hint="Approved leave" tone="text-amber-300" />
         <Stat label="Late join" value={totals.late} hint="Joined after the start" tone="text-fuchsia-300" />
         <Stat label="Holiday" value={totals.holiday} hint="Holiday marks" tone="text-sky-300" />
+        <Stat label="Cancelled / no class" value={totals.cancelled + totals.noclass} hint="Not counted in attendance" tone="text-teal-300" />
         <Stat label="Not marked" value={totals.open} hint="Weekdays still open" tone="text-[#d5dced]" />
         <Stat label="Attendance" value={`${rate}%`} hint={marked ? `${marked} class marks` : "No class marks yet"} tone="text-[#c4b5fd]" />
       </div>
@@ -756,7 +783,7 @@ function Summary({
           <article key={group.key} className="rounded-2xl bg-[#1b2130] p-4">
             <p className="text-xs font-semibold tracking-[0.14em] text-[#9aa6bd] uppercase">{group.key === "student" ? "Students" : "Professionals"}</p>
             <p className="mt-2 text-2xl font-semibold">{group.people} on the roster</p>
-            <p className="mt-1 text-sm text-[#c5cde0]">{group.present} present · {group.absent} absent · {group.leave} leave · {group.late} late · {group.holiday} holiday</p>
+            <p className="mt-1 text-sm text-[#c5cde0]">{group.present} present · {group.absent} absent · {group.leave} leave · {group.late} late · {group.holiday} holiday{group.noClass ? ` · ${group.noClass} cancelled / no class` : ""}</p>
           </article>
         ))}
         {groups.length === 0 ? <p className="rounded-2xl bg-[#1b2130] px-4 py-6 text-sm text-[#c5cde0]">No learners match this filter.</p> : null}
@@ -847,7 +874,7 @@ function Detail({
                             value={asMark(cell === "off" || cell === "open" ? undefined : cell)}
                             onChange={(event) => {
                               const next = event.target.value;
-                              if (next === "" || next === "present" || next === "absent" || next === "leave" || next === "late" || next === "holiday") onMark(member, day.iso, next);
+                              if (next === "" || isDayStatus(next)) onMark(member, day.iso, next);
                             }}
                             className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full opacity-0"
                             style={{ colorScheme: "dark" }}
@@ -858,6 +885,8 @@ function Detail({
                             <option value="leave">Leave</option>
                             <option value="late">Late join</option>
                             <option value="holiday">Holiday</option>
+                            <option value="cancelled">Class cancelled</option>
+                            <option value="noclass">No class</option>
                           </select>
                         </span>
                       </td>
@@ -871,7 +900,7 @@ function Detail({
         {roster.length === 0 ? <p className="px-4 py-8 text-sm text-[#c5cde0]">No learners match this filter.</p> : null}
       </div>
       <p className="border-t border-white/8 px-4 py-3 text-sm text-[#9aa6bd]">{roster.length} {roster.length === 1 ? "learner" : "learners"} · scroll down to see everyone</p>
-      <p className="px-4 pb-3 text-xs text-[#7f8aa3]">Click a date to open that day in the daily report. Click a circle and choose present, absent, leave, late join, holiday, or not marked.</p>
+      <p className="px-4 pb-3 text-xs text-[#7f8aa3]">Click a date to open that day in the daily report. Click a circle and choose present, absent, leave, late join, holiday, class cancelled, no class, or not marked.</p>
     </div>
   );
 }
@@ -884,6 +913,8 @@ function LegendCard() {
     { label: "L Leave", className: "bg-[#fbbf24]" },
     { label: "LJ Late join", className: "bg-[#c084fc]" },
     { label: "H Holiday", className: "bg-[#38bdf8]" },
+    { label: "CC Class cancelled", className: "bg-[#94a3b8]" },
+    { label: "NC No class", className: "bg-[#5eead4]" },
     { label: "WO Week off", className: "bg-[#c4b5fd]" },
     { label: "— Not marked", className: "bg-[#31384c]" },
   ];

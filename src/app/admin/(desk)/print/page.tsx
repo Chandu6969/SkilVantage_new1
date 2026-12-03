@@ -5,6 +5,7 @@ import { TeacherPaymentSheets, type TeacherSheet } from "@/components/admin/teac
 import { StudentProfileSheet } from "@/components/admin/student-profile";
 import { AttendanceRegister, type RegisterCode, type RegisterStudent } from "@/components/admin/attendance-register";
 import { HOLIDAY_NAMES } from "@/lib/holiday-names";
+import { isOffDay } from "@/lib/class-days";
 import { buildStudentProfile } from "@/lib/student-profile";
 import { displayPhone } from "@/lib/batches";
 import { classPay } from "@/lib/faculty";
@@ -54,6 +55,8 @@ function statusLabel(status: ClassDayStatus | undefined) {
   if (status === "leave") return "Leave";
   if (status === "late") return "Late join";
   if (status === "holiday") return "Holiday";
+  if (status === "cancelled") return "Class cancelled";
+  if (status === "noclass") return "No class";
   return "Not marked";
 }
 
@@ -237,7 +240,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     const rate = (present: number, rated: number) => (rated ? Math.round((present / rated) * 100) : 0);
 
     const students: RegisterStudent[] = members.map((member) => {
-      const counts = { P: 0, A: 0, L: 0, LJ: 0, H: 0 };
+      const counts = { P: 0, A: 0, L: 0, LJ: 0, H: 0, CC: 0, NC: 0 };
       const cells = days.map((day, index) => {
         const code = registerCode(marked.get(`${member.id}|${day.iso}`), day.off);
         if (code !== "–") counts[code] += 1;
@@ -248,7 +251,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       for (const mark of allMarks) {
         if (mark.memberId !== member.id) continue;
         if (mark.status === "present" || mark.status === "late") present += 1;
-        if (mark.status !== "holiday") rated += 1;
+        if (!isOffDay(mark.status)) rated += 1;
       }
       return {
         name: member.fullName,
@@ -261,9 +264,13 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     });
 
     const holidayDays = new Set(allMarks.filter((mark) => mark.status === "holiday" && mark.date.startsWith(month)).map((mark) => mark.date));
+    const cancelledDays = new Set(allMarks.filter((mark) => mark.status === "cancelled" && mark.date.startsWith(month)).map((mark) => mark.date));
+    const noClassDays = new Set(allMarks.filter((mark) => mark.status === "noclass" && mark.date.startsWith(month)).map((mark) => mark.date));
     const specialDays = days.flatMap((day, index) => {
       const label = `${index + 1} ${monthShort(month)}`;
       if (holidayDays.has(day.iso)) return [`${label} – Holiday: ${HOLIDAY_NAMES[day.iso] || "Holiday"}`];
+      if (cancelledDays.has(day.iso)) return [`${label} – Class cancelled`];
+      if (noClassDays.has(day.iso)) return [`${label} – No class`];
       if (day.off && !members.some((member) => marked.has(`${member.id}|${day.iso}`))) return [`${label} – Holiday: Sunday`];
       return [];
     });
@@ -289,6 +296,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
     const leave = count("leave");
     const late = count("late");
     const holiday = count("holiday");
+    const noClass = count("cancelled") + count("noclass");
     const rated = present + late + absent + leave;
     const rate = rated ? `${Math.round(((present + late) / rated) * 100)}%` : "0%";
     const who = audienceFilter === "student" ? "Students" : audienceFilter === "professional" ? "Professionals" : "All batches";
@@ -304,6 +312,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         { label: "Leave", value: String(leave) },
         { label: "Late join", value: String(late) },
         { label: "Holiday", value: String(holiday) },
+      ...(noClass ? [{ label: "Cancelled / no class", value: String(noClass) }] : []),
         { label: "Attendance", value: rate },
       ],
       columns: ["S.No", "Name", "Batch", "Status"],
@@ -429,6 +438,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   const leave = count("leave");
   const late = count("late");
   const holiday = count("holiday");
+  const noClass = count("cancelled") + count("noclass");
   const rated = present + late + absent + leave;
   const rate = rated ? `${Math.round(((present + late) / rated) * 100)}%` : "0%";
   const report: ReportDocument = {
@@ -443,6 +453,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       { label: "Leave", value: String(leave) },
       { label: "Late join", value: String(late) },
       { label: "Holiday", value: String(holiday) },
+      ...(noClass ? [{ label: "Cancelled / no class", value: String(noClass) }] : []),
       { label: "Attendance", value: rate },
     ],
     columns: ["S.No", audience === "Students" ? "Student Name" : "Professional", "Year / Course", "Status"],
@@ -480,6 +491,8 @@ function registerCode(status: ClassDayStatus | undefined, off: boolean): Registe
   if (status === "leave") return "L";
   if (status === "late") return "LJ";
   if (status === "holiday") return "H";
+  if (status === "cancelled") return "CC";
+  if (status === "noclass") return "NC";
   return off ? "H" : "–";
 }
 
