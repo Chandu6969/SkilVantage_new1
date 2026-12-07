@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Eraser, Send, X } from "lucide-react";
+import { Copy, Eraser, Maximize2, Minimize2, Send, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SUGGESTIONS, answerText, type Answer, type Cell } from "@/lib/assistant";
@@ -40,7 +40,7 @@ function CellView({ cell, onOpen }: { cell: Cell; onOpen: () => void }) {
   return <>{cell}</>;
 }
 
-function AnswerCard({ answer, onAsk, onOpen }: { answer: Answer; onAsk: (q: string) => void; onOpen: () => void }) {
+function AnswerCard({ answer, onAsk, onOpen, big }: { answer: Answer; onAsk: (q: string) => void; onOpen: () => void; big: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -69,7 +69,7 @@ function AnswerCard({ answer, onAsk, onOpen }: { answer: Answer; onAsk: (q: stri
         <div key={table.title} className="mt-3">
           <p className="mb-1.5 text-xs font-semibold text-[#c5cde0]">{table.title}</p>
           {table.rows.length ? (
-            <div className="max-h-72 overflow-auto rounded-xl border border-white/8">
+            <div className={`${big ? "max-h-[60vh]" : "max-h-72"} overflow-auto rounded-xl border border-white/8`}>
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-[#222b3b] text-[#9aa6bd]">
                   <tr>
@@ -110,6 +110,7 @@ function AnswerCard({ answer, onAsk, onOpen }: { answer: Answer; onAsk: (q: stri
 /** Floating "Ask AI" button + chat panel for the admin desk. Ctrl/⌘+K opens it. */
 export function AskAssistant() {
   const [open, setOpen] = useState(false);
+  const [big, setBig] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
@@ -172,13 +173,14 @@ export function AskAssistant() {
         Ask AI
       </button>
 
+      {open && big ? <div className="ask-in fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" onClick={() => setBig(false)} aria-hidden="true" /> : null}
       <section
         role="dialog"
         aria-label="Skilvantage AI assistant"
         aria-hidden={!open}
-        className={`fixed right-3 bottom-3 z-50 flex h-[min(42rem,calc(100vh-1.5rem))] w-[min(30rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#121722] text-white shadow-2xl transition duration-200 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"}`}
+        className={`fixed z-50 flex flex-col ${big ? "inset-3 sm:inset-6" : "right-3 bottom-3 h-[min(42rem,calc(100vh-1.5rem))] w-[min(30rem,calc(100vw-1.5rem))]"} overflow-hidden rounded-3xl border border-white/10 bg-[#121722] text-white shadow-2xl transition duration-200 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"}`}
       >
-        <header className="ask-head flex items-center gap-3 px-4 py-3">
+        <header className="ask-head flex items-center gap-3 px-4 py-3" onDoubleClick={() => setBig((value) => !value)}>
           <span className="grid size-9 place-items-center rounded-xl bg-white/15"><Spark className="size-5 text-white" /></span>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">Skilvantage AI</p>
@@ -187,10 +189,19 @@ export function AskAssistant() {
           {messages.length ? (
             <button type="button" onClick={() => setMessages([])} aria-label="Clear conversation" title="Clear conversation" className="grid size-8 place-items-center rounded-lg hover:bg-white/15"><Eraser className="size-4" /></button>
           ) : null}
+          <button
+            type="button"
+            onClick={() => setBig((value) => !value)}
+            aria-label={big ? "Restore size" : "Maximise"}
+            title={big ? "Restore size" : "Maximise"}
+            className="grid size-8 place-items-center rounded-lg hover:bg-white/15"
+          >
+            {big ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </button>
           <button type="button" onClick={() => setOpen(false)} aria-label="Close" title="Close (Esc)" className="grid size-8 place-items-center rounded-lg hover:bg-white/15"><X className="size-4" /></button>
         </header>
 
-        <div ref={body} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+        <div ref={body} className={`flex-1 space-y-3 overflow-y-auto px-4 py-4 ${big ? "sm:px-[max(1rem,calc((100%-60rem)/2))]" : ""}`} aria-live="polite">
           {messages.length === 0 ? (
             <div className="ask-in rounded-2xl bg-[#1a2230] p-4">
               <p className="font-semibold">Hi! I&apos;m your Skilvantage assistant ✨</p>
@@ -205,7 +216,7 @@ export function AskAssistant() {
           {messages.map((message) => (
             <div key={message.id} className="space-y-2">
               <div className="flex justify-end"><p className="max-w-[85%] rounded-2xl rounded-br-md bg-[#4f6dff] px-3.5 py-2 text-sm">{message.question}</p></div>
-              {message.answer ? <AnswerCard answer={message.answer} onAsk={(q) => void ask(q)} onOpen={() => setOpen(false)} /> : null}
+              {message.answer ? <AnswerCard answer={message.answer} big={big} onAsk={(q) => void ask(q)} onOpen={() => setOpen(false)} /> : null}
               {message.error ? <p className="rounded-2xl bg-rose-500/15 px-3.5 py-2 text-sm text-rose-200">{message.error}</p> : null}
               {!message.answer && !message.error ? (
                 <div className="flex w-fit gap-1 rounded-2xl bg-[#1a2230] px-3.5 py-3" aria-label="Thinking">
@@ -221,7 +232,7 @@ export function AskAssistant() {
             event.preventDefault();
             void ask(input);
           }}
-          className="flex items-center gap-2 border-t border-white/8 p-3"
+          className={`flex items-center gap-2 border-t border-white/8 p-3 ${big ? "sm:px-[max(0.75rem,calc((100%-60rem)/2))]" : ""}`}
         >
           <input
             ref={field}
