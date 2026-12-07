@@ -1,6 +1,8 @@
 "use client";
 
+import { SearchField } from "@/components/admin/search-field";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { todayIST } from "@/lib/dates";
@@ -185,6 +187,15 @@ function AssignmentDesk({
   const rows = items
     .filter((item) => item.batchId === selected && (span === "student" ? item.memberId === learner?.id : span === "monthly" ? item.dueOn.startsWith(month) : item.dueOn === focusDay))
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title) || nameOf(a.memberId).localeCompare(nameOf(b.memberId)));
+  const [who, setWho] = useState("");
+  const words = who.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (memberId: string) => {
+    const name = nameOf(memberId).toLowerCase();
+    return words.every((word) => name.includes(word));
+  };
+  // Name search narrows the list below; the counts above stay for the whole batch.
+  const shown = span === "student" || words.length === 0 ? rows : rows.filter((item) => matches(item.memberId));
+  const pickable = span === "student" && words.length ? roster.filter((member) => matches(member.id)) : roster;
   const doneCount = rows.filter((item) => item.status === "submitted" || item.status === "reviewed").length;
   const completion = rows.length ? Math.round((doneCount / rows.length) * 100) : 0;
   const dayTitles = [...rows.reduce((map, item) => map.set(item.title, (map.get(item.title) || 0) + 1), new Map<string, number>())];
@@ -295,9 +306,21 @@ function AssignmentDesk({
                   </select>
                 </label>
                 <label className="grid gap-1 text-sm">{audience === "student" ? "Student" : "Professional"}
-                  <select value={learner?.id || ""} onChange={(event) => setStudentId(event.target.value)} className={field} disabled={roster.length === 0}>
-                    {roster.length === 0 ? <option value="">No one in this batch</option> : null}
-                    {roster.map((member) => <option key={member.id} value={member.id}>{member.fullName}</option>)}
+                  <SearchField
+                    value={who}
+                    onChange={(value) => {
+                      setWho(value);
+                      const typed = value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+                      const first = roster.find((member) => typed.every((word) => member.fullName.toLowerCase().includes(word)));
+                      if (typed.length && first) setStudentId(first.id);
+                    }}
+                    label={`Find a ${audience === "student" ? "student" : "professional"} by name`}
+                    placeholder="Type a name to find…"
+                    className={field}
+                  />
+                  <select value={learner?.id || ""} onChange={(event) => setStudentId(event.target.value)} className={field} disabled={pickable.length === 0}>
+                    {pickable.length === 0 ? <option value="">{roster.length === 0 ? "No one in this batch" : "No name matches"}</option> : null}
+                    {(pickable.some((member) => member.id === learner?.id) || !learner ? pickable : [learner, ...pickable]).map((member) => <option key={member.id} value={member.id}>{member.fullName}</option>)}
                   </select>
                 </label>
                 {learner ? (
@@ -327,7 +350,22 @@ function AssignmentDesk({
               </button>
             </form>
             )}
-            <p className="text-sm">{span === "student" ? `Assignment history${learner ? ` for ${learner.fullName}` : ""}` : span === "monthly" ? `Assignments in ${monthTitle(month)}` : `Assignments due ${dayTitle(focusDay)}`}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm">{span === "student" ? `Assignment history${learner ? ` for ${learner.fullName}` : ""}` : span === "monthly" ? `Assignments in ${monthTitle(month)}` : `Assignments due ${dayTitle(focusDay)}`}</p>
+              {span !== "student" && rows.length ? (
+                <div className="w-full sm:w-72">
+                  <SearchField
+                    value={who}
+                    onChange={setWho}
+                    label={`Search ${audience === "student" ? "students" : "professionals"} by name`}
+                    placeholder={`Search ${audience === "student" ? "student" : "professional"} by name`}
+                    leading={<Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#5d6f68]" aria-hidden="true" />}
+                    className="h-10 w-full rounded-xl border border-black/10 bg-white/85 pl-9 text-sm text-[#14211c] outline-none placeholder:text-[#7b8a84] focus:border-black/25"
+                  />
+                </div>
+              ) : null}
+            </div>
+            {words.length && span !== "student" ? <p className="-mt-2 text-xs">{shown.length} of {rows.length} shown for “{who.trim()}”</p> : null}
             {span === "daily" && dayTitles.length ? (
               <div className="grid gap-2 rounded-2xl bg-white/75 p-3 text-sm text-[#14211c]">
                 {dayTitles.map(([name, count]) => (
@@ -347,7 +385,7 @@ function AssignmentDesk({
               </div>
             ) : null}
             <ul className="grid gap-2">
-              {rows.map((item, index) => (
+              {shown.map((item, index) => (
                 <li key={item.id} className="grid gap-2 rounded-2xl bg-white/80 px-3 py-3 sm:grid-cols-[2.5rem_1fr_1.2fr_auto] sm:items-center">
                   <span className="text-sm font-semibold text-[#5d6f68] tabular-nums">{index + 1}.</span>
                   {span === "student" ? (
@@ -367,6 +405,7 @@ function AssignmentDesk({
                 </li>
               ))}
             </ul>
+            {rows.length > 0 && shown.length === 0 ? <p className="rounded-2xl bg-white/70 px-4 py-6 text-sm">No {audience === "student" ? "student" : "professional"} named “{who.trim()}” in this list.</p> : null}
             {rows.length === 0 ? <p className="rounded-2xl bg-white/70 px-4 py-6 text-sm">{span === "student" ? "No assignment history recorded yet for this learner." : span === "monthly" ? "No assignment due this month." : "No assignment due on this day."}</p> : null}
           </>
         )}
