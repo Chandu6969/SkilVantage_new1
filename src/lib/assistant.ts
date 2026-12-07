@@ -1,0 +1,484 @@
+/**
+ * Skilvantage desk assistant ("Ask AI").
+ *
+ * Like the portal's assistant, this is not a paid AI model: it reads the question for
+ * keywords (absent, yesterday, not submitted, a batch or a student's name…), then works
+ * the answer out exactly from the dashboard's own data. No internet calls, no cost.
+ */
+import type { AttendanceMark, BatchMember, ClassAssignment, FeePayment, TrainingBatch } from "@/lib/types";
+
+export type AssistantData = {
+  batches: TrainingBatch[];
+  members: BatchMember[];
+  marks: AttendanceMark[];
+  assignments: ClassAssignment[];
+  fees: FeePayment[];
+  /** Today as YYYY-MM-DD in India time. */
+  today: string;
+};
+
+export type Pill = { pill: "good" | "bad" | "warn" | "info" | "muted"; text: string };
+export type Cell = string | number | Pill | { link: string; text: string };
+export type AnswerTable = { title: string; cols: string[]; rows: Cell[][]; empty?: string };
+export type Answer = {
+  kind: "answer" | "help";
+  title: string;
+  sub?: string;
+  tiles?: { label: string; value: string; tone?: "good" | "bad" | "warn" | "info" }[];
+  tables?: AnswerTable[];
+  notes?: string[];
+  follow?: string[];
+};
+
+export const SUGGESTIONS = [
+  "Who was absent today?",
+  "Who was absent yesterday?",
+  "Who is not marked today?",
+  "Absent more than 3 times this month",
+  "Attendance below 75% this month",
+  "Who has not submitted the latest assignment?",
+  "Who submitted the latest assignment?",
+  "Most pending assignments",
+  "Fees not paid this month",
+  "Fees collected this month",
+];
+
+/* ---------------- small helpers ---------------- */
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+function iso(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+function fromIso(day: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y || 1970, (m || 1) - 1, d || 1));
+}
+function addDays(day: string, n: number) {
+  const date = fromIso(day);
+  date.setUTCDate(date.getUTCDate() + n);
+  return iso(date);
+}
+export function niceDay(day: string) {
+  return fromIso(day).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+}
+function niceMonth(key: string) {
+  return fromIso(`${key}-01`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+function rupees(n: number) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
+}
+function shortPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "").slice(-10);
+  return digits.length === 10 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : phone;
+}
+
+/** Which day the question is about. Defaults to today. */
+export function readDay(q: string, today: string): { day: string; said: boolean } {
+  if (/\byesterday\b/.test(q)) return { day: addDays(today, -1), said: true };
+  if (/\btoday\b/.test(q)) return { day: today, said: true };
+  let m = q.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (m) return { day: `${m[1]}-${m[2]}-${m[3]}`, said: true };
+  m = q.match(/\b(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?\b/);
+  if (m) {
+    const year = m[3] ? (m[3].length === 2 ? `20${m[3]}` : m[3]) : today.slice(0, 4);
+    return { day: `${year}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}`, said: true };
+  }
+  m = q.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b(?:\s+(\d{4}))?/);
+  if (m) return { day: `${m[3] || today.slice(0, 4)}-${String(MONTHS.indexOf(m[2]!) + 1).padStart(2, "0")}-${m[1]!.padStart(2, "0")}`, said: true };
+  m = q.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b/);
+  if (m) return { day: `${today.slice(0, 4)}-${String(MONTHS.indexOf(m[1]!) + 1).padStart(2, "0")}-${m[2]!.padStart(2, "0")}`, said: true };
+  const weekday = DAYS.findIndex((name) => new RegExp(`\\b${name}\\b`).test(q));
+  if (weekday >= 0) {
+    const now = fromIso(today).getUTCDay();
+    const back = (now - weekday + 7) % 7 || (/\blast\b/.test(q) ? 7 : 0);
+    return { day: addDays(today, -back), said: true };
+  }
+  return { day: today, said: false };
+}
+
+/** Which month the question is about. Defaults to this month. */
+export function readMonth(q: string, today: string): string {
+  if (/\blast month\b|\bprevious month\b/.test(q)) return addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
+  const m = q.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b(?:\s+(\d{4}))?/);
+  if (m && !/\b\d{1,2}(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/.test(q)) {
+    return `${m[2] || today.slice(0, 4)}-${String(MONTHS.indexOf(m[1]!) + 1).padStart(2, "0")}`;
+  }
+  return today.slice(0, 7);
+}
+
+function readNumber(q: string, fallback: number) {
+  const m = q.match(/\b(?:more than|over|above|at least|>=?|minimum|min)\s*(\d+)/) || q.match(/\b(\d+)\s*(?:\+|or more)/);
+  return m ? Number(m[1]) : fallback;
+}
+
+/** Batches (and group) named in the question. Empty = all. */
+function readScope(q: string, data: AssistantData) {
+  const named = data.batches.filter((batch) => new RegExp(`\\b${batch.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(q));
+  if (named.length) return { batches: named, label: named.map((b) => b.name).join(", ") };
+  if (/\bprofessionals?\b|\bworking\b/.test(q)) {
+    const list = data.batches.filter((b) => b.learnerType === "professional");
+    return { batches: list, label: "Professionals" };
+  }
+  if (/\bstudents\b/.test(q) && !/\bwhich students\b|\bstudents who\b/.test(q)) {
+    const list = data.batches.filter((b) => b.learnerType === "student");
+    if (list.length < data.batches.length) return { batches: list, label: "Students" };
+  }
+  return { batches: data.batches, label: "All batches" };
+}
+
+const words = (text: string) => text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+
+const STOP = new Set(
+  "who what when which is are was were the a an of for about on in to me show give tell details detail info information profile report record status attendance fees fee assignment assignments payment payments student students did do does has have not submitted absent present leave today yesterday this last month week all and or with his her their how many much paid pay pending batch".split(" "),
+);
+
+/** Students whose name matches the meaningful words in the question. */
+function findPeople(q: string, data: AssistantData) {
+  const tokens = words(q).filter((w) => w.length > 1 && !STOP.has(w) && !data.batches.some((b) => b.name.toLowerCase() === w));
+  if (!tokens.length) return { tokens, people: [] as BatchMember[] };
+  const scored = data.members
+    .map((member) => {
+      const parts = words(member.fullName);
+      const hits = tokens.filter((t) => parts.some((p) => p.startsWith(t) || (t.length >= 4 && p.includes(t)))).length;
+      return { member, hits };
+    })
+    .filter((x) => x.hits > 0);
+  const best = Math.max(0, ...scored.map((x) => x.hits));
+  return { tokens, people: scored.filter((x) => x.hits === best).map((x) => x.member) };
+}
+
+/* ---------------- data views ---------------- */
+
+function roster(data: AssistantData, batches: TrainingBatch[]) {
+  const ids = new Set(batches.map((b) => b.id));
+  return data.members.filter((m) => ids.has(m.batchId)).sort((a, b) => a.fullName.localeCompare(b.fullName));
+}
+function batchName(data: AssistantData, id: string) {
+  return data.batches.find((b) => b.id === id)?.name || "—";
+}
+const personLink = (member: BatchMember): Cell => ({ link: `/admin/people/${member.id}`, text: member.fullName });
+const OFF = new Set(["holiday", "cancelled", "noclass"]);
+
+function monthStats(data: AssistantData, member: BatchMember, month: string) {
+  const own = data.marks.filter((m) => m.memberId === member.id && m.date.startsWith(month) && m.date <= data.today);
+  const present = own.filter((m) => m.status === "present" || m.status === "late").length;
+  const absent = own.filter((m) => m.status === "absent").length;
+  const leave = own.filter((m) => m.status === "leave").length;
+  const counted = own.filter((m) => !OFF.has(m.status)).length;
+  return { present, absent, leave, counted, rate: counted ? Math.round((present / counted) * 100) : null, absentDays: own.filter((m) => m.status === "absent").map((m) => m.date).sort() };
+}
+
+/* ---------------- answers ---------------- */
+
+function attendanceOnDay(q: string, data: AssistantData): Answer {
+  const { day } = readDay(q, data.today);
+  const scope = readScope(q, data);
+  const people = roster(data, scope.batches);
+  const markOf = new Map(data.marks.filter((m) => m.date === day).map((m) => [m.memberId, m.status]));
+  const want =
+    /\bnot marked\b|\bunmarked\b|\bpending mark|\bnot yet marked\b/.test(q) ? "open"
+    : /\bpresent\b|\bcame\b|\battended\b/.test(q) && !/\babsent\b/.test(q) ? "present"
+    : /\bleave\b/.test(q) && !/\babsent\b/.test(q) ? "leave"
+    : /\blate\b/.test(q) ? "late"
+    : "absent";
+  const pick = people.filter((m) => {
+    const s = markOf.get(m.id);
+    if (want === "open") return !s;
+    if (want === "present") return s === "present" || s === "late";
+    return s === want;
+  });
+  const count = (fn: (s: string | undefined) => boolean) => people.filter((m) => fn(markOf.get(m.id))).length;
+  const present = count((s) => s === "present" || s === "late");
+  const absent = count((s) => s === "absent");
+  const leave = count((s) => s === "leave");
+  const open = count((s) => !s);
+  const off = count((s) => !!s && OFF.has(s));
+  const rated = present + absent + leave;
+  const label = { open: "Not marked", present: "Present", leave: "On leave", late: "Late join", absent: "Absent" }[want];
+  const notes: string[] = [];
+  if (off && off === people.length - open) notes.push(`This day is marked as a holiday / no class for ${off} ${off === 1 ? "learner" : "learners"}.`);
+  if (day > data.today) notes.push("That date is in the future, so nothing is marked yet.");
+  return {
+    kind: "answer",
+    title: `${label} · ${niceDay(day)}`,
+    sub: `${scope.label} · ${people.length} learners`,
+    tiles: [
+      { label: "Present", value: String(present), tone: "good" },
+      { label: "Absent", value: String(absent), tone: "bad" },
+      { label: "Leave", value: String(leave), tone: "warn" },
+      { label: "Unmarked", value: String(open) },
+      { label: "Rate", value: rated ? `${Math.round((present / rated) * 100)}%` : "—", tone: "info" },
+    ],
+    tables: [{
+      title: `${label} (${pick.length})`,
+      cols: ["Name", "Batch", "Phone"],
+      rows: pick.map((m) => [personLink(m), batchName(data, m.batchId), shortPhone(m.phone)]),
+      empty: want === "absent" ? "Nobody was marked absent. 🎉" : want === "open" ? "Everyone is marked." : "No one in this list.",
+    }],
+    notes,
+    follow: want === "absent" ? [`Who is not marked ${day === data.today ? "today" : "on " + niceDay(day)}?`, "Absent more than 3 times this month"] : ["Who was absent today?", "Attendance below 75% this month"],
+  };
+}
+
+function frequentAbsentees(q: string, data: AssistantData): Answer {
+  const month = readMonth(q, data.today);
+  const min = readNumber(q, 3);
+  const scope = readScope(q, data);
+  const rows = roster(data, scope.batches)
+    .map((m) => ({ m, s: monthStats(data, m, month) }))
+    .filter((x) => x.s.absent >= min)
+    .sort((a, b) => b.s.absent - a.s.absent || a.m.fullName.localeCompare(b.m.fullName));
+  return {
+    kind: "answer",
+    title: `Absent ${min}+ times · ${niceMonth(month)}`,
+    sub: scope.label,
+    tiles: [{ label: "Students", value: String(rows.length), tone: rows.length ? "bad" : "good" }],
+    tables: [{
+      title: "Frequent absentees",
+      cols: ["Name", "Batch", "Absent", "Attendance", "Absent on"],
+      rows: rows.map(({ m, s }) => [personLink(m), batchName(data, m.batchId), s.absent, s.rate === null ? "—" : `${s.rate}%`, s.absentDays.map((d) => Number(d.slice(8))).join(", ")]),
+      empty: `No one was absent ${min} or more times.`,
+    }],
+    follow: ["Attendance below 75% this month", "Who was absent today?"],
+  };
+}
+
+function lowAttendance(q: string, data: AssistantData): Answer {
+  const month = readMonth(q, data.today);
+  const m = q.match(/(\d{1,3})\s*%/) || q.match(/below\s*(\d{1,3})/);
+  const limit = m ? Number(m[1]) : 75;
+  const scope = readScope(q, data);
+  const all = roster(data, scope.batches).map((member) => ({ member, s: monthStats(data, member, month) })).filter((x) => x.s.rate !== null);
+  const rows = all.filter((x) => (x.s.rate ?? 100) < limit).sort((a, b) => (a.s.rate ?? 0) - (b.s.rate ?? 0));
+  const avg = all.length ? Math.round(all.reduce((sum, x) => sum + (x.s.rate ?? 0), 0) / all.length) : null;
+  return {
+    kind: "answer",
+    title: `Attendance below ${limit}% · ${niceMonth(month)}`,
+    sub: scope.label,
+    tiles: [
+      { label: "Below limit", value: String(rows.length), tone: rows.length ? "bad" : "good" },
+      { label: "Average", value: avg === null ? "—" : `${avg}%`, tone: "info" },
+    ],
+    tables: [{
+      title: "Learners",
+      cols: ["Name", "Batch", "Attendance", "Present", "Absent", "Leave"],
+      rows: rows.map(({ member, s }) => [personLink(member), batchName(data, member.batchId), { pill: (s.rate ?? 0) < 50 ? "bad" : "warn", text: `${s.rate}%` }, s.present, s.absent, s.leave]),
+      empty: `Everyone is at ${limit}% or above.`,
+    }],
+    follow: ["Absent more than 3 times this month", "Who was absent today?"],
+  };
+}
+
+function assignmentStatus(q: string, data: AssistantData): Answer {
+  const scope = readScope(q, data);
+  const ids = new Set(scope.batches.map((b) => b.id));
+  const pool = data.assignments.filter((a) => ids.has(a.batchId));
+  const titles = [...new Set(pool.map((a) => a.title))];
+  // A named assignment ("sql practice set"), a date, or the latest one.
+  const named = titles.filter((t) => q.includes(t.toLowerCase())).sort((a, b) => b.length - a.length)[0]
+    || titles.find((t) => { const w = words(t).filter((x) => x.length > 2 && !STOP.has(x)); return w.length > 0 && w.every((x) => q.includes(x)); });
+  const { day, said } = readDay(q, data.today);
+  let chosen = pool;
+  let what = "";
+  if (named) {
+    chosen = pool.filter((a) => a.title === named);
+    what = named;
+  } else if (said) {
+    chosen = pool.filter((a) => a.dueOn === day);
+    what = `Due ${niceDay(day)}`;
+  } else {
+    const latest = pool.filter((a) => a.dueOn <= data.today).map((a) => a.dueOn).sort().at(-1) || pool.map((a) => a.dueOn).sort().at(-1);
+    chosen = latest ? pool.filter((a) => a.dueOn === latest) : [];
+    what = latest ? `Latest · due ${niceDay(latest)}` : "Latest assignment";
+  }
+  const done = (a: ClassAssignment) => a.status === "submitted" || a.status === "reviewed";
+  const wantDone = /\b(who|which)\b.*\bsubmitted\b/.test(q) && !/\bnot\b|\bhaven'?t\b|\bhasn'?t\b|\bdidn'?t\b|\bpending\b/.test(q);
+  const pick = chosen.filter((a) => (wantDone ? done(a) : !done(a)));
+  const member = (id: string) => data.members.find((m) => m.id === id);
+  const submitted = chosen.filter(done).length;
+  return {
+    kind: "answer",
+    title: wantDone ? "Submitted" : "Not submitted yet",
+    sub: `${what}${scope.label !== "All batches" ? ` · ${scope.label}` : ""}`,
+    tiles: [
+      { label: "Given to", value: String(chosen.length) },
+      { label: "Submitted", value: String(submitted), tone: "good" },
+      { label: "Pending", value: String(chosen.length - submitted), tone: "bad" },
+      { label: "Handed in", value: chosen.length ? `${Math.round((submitted / chosen.length) * 100)}%` : "—", tone: "info" },
+    ],
+    tables: [{
+      title: `${wantDone ? "Submitted" : "Pending"} (${pick.length})`,
+      cols: ["Name", "Batch", "Assignment", "Due", "Status"],
+      rows: pick
+        .map((a) => ({ a, m: member(a.memberId) }))
+        .filter((x): x is { a: ClassAssignment; m: BatchMember } => !!x.m)
+        .sort((x, y) => x.m.fullName.localeCompare(y.m.fullName) || x.a.title.localeCompare(y.a.title))
+        .map(({ a, m }) => [personLink(m), batchName(data, a.batchId), a.title, niceDay(a.dueOn), { pill: a.status === "reviewed" ? "good" : a.status === "submitted" ? "info" : "warn", text: a.status }]),
+      empty: chosen.length === 0 ? "No assignment found for that. Try the assignment name or a date." : wantDone ? "No one has submitted yet." : "Everyone has submitted. 🎉",
+    }],
+    follow: wantDone ? ["Who has not submitted the latest assignment?", "Most pending assignments"] : ["Who submitted the latest assignment?", "Most pending assignments"],
+  };
+}
+
+function mostPending(q: string, data: AssistantData): Answer {
+  const scope = readScope(q, data);
+  const people = roster(data, scope.batches);
+  const rows = people
+    .map((m) => {
+      const own = data.assignments.filter((a) => a.memberId === m.id);
+      const pending = own.filter((a) => a.status === "pending").length;
+      return { m, total: own.length, pending };
+    })
+    .filter((x) => x.pending > 0)
+    .sort((a, b) => b.pending - a.pending || a.m.fullName.localeCompare(b.m.fullName))
+    .slice(0, 25);
+  return {
+    kind: "answer",
+    title: "Most pending assignments",
+    sub: scope.label,
+    tables: [{
+      title: "Learners with pending work",
+      cols: ["Name", "Batch", "Pending", "Total given", "Handed in"],
+      rows: rows.map(({ m, total, pending }) => [personLink(m), batchName(data, m.batchId), pending, total, total ? `${Math.round(((total - pending) / total) * 100)}%` : "—"]),
+      empty: "No pending assignments. 🎉",
+    }],
+    follow: ["Who has not submitted the latest assignment?"],
+  };
+}
+
+function feesView(q: string, data: AssistantData): Answer {
+  const month = readMonth(q, data.today);
+  const scope = readScope(q, data);
+  const people = roster(data, scope.batches);
+  const ids = new Set(people.map((m) => m.id));
+  const inMonth = data.fees.filter((f) => ids.has(f.memberId) && f.paidOn.startsWith(month));
+  const total = inMonth.reduce((sum, f) => sum + f.amount, 0);
+  const paidIds = new Set(inMonth.map((f) => f.memberId));
+  const wantPaid = /\b(who )?paid\b/.test(q) && !/\bnot paid\b|\bunpaid\b|\bpending\b|\bdue\b|\bhaven'?t\b|\bhasn'?t\b|\bdidn'?t\b/.test(q) || /\bcollect/.test(q);
+  const member = (id: string) => data.members.find((m) => m.id === id)!;
+  const tables: AnswerTable[] = wantPaid
+    ? [{
+        title: `Payments in ${niceMonth(month)} (${inMonth.length})`,
+        cols: ["Name", "Batch", "Amount", "Mode", "Paid on"],
+        rows: [...inMonth].sort((a, b) => a.paidOn.localeCompare(b.paidOn)).map((f) => [personLink(member(f.memberId)), batchName(data, f.batchId), rupees(f.amount), f.kind.toUpperCase(), niceDay(f.paidOn)]),
+        empty: "No payments recorded this month.",
+      }]
+    : [{
+        title: `No payment in ${niceMonth(month)} (${people.length - paidIds.size})`,
+        cols: ["Name", "Batch", "Last paid", "Total paid", "Phone"],
+        rows: people.filter((m) => !paidIds.has(m.id)).map((m) => {
+          const own = data.fees.filter((f) => f.memberId === m.id).sort((a, b) => a.paidOn.localeCompare(b.paidOn));
+          const last = own.at(-1);
+          return [personLink(m), batchName(data, m.batchId), last ? niceDay(last.paidOn) : { pill: "bad", text: "Never" }, rupees(own.reduce((s, f) => s + f.amount, 0)), shortPhone(m.phone)];
+        }),
+        empty: "Everyone has paid this month. 🎉",
+      }];
+  return {
+    kind: "answer",
+    title: wantPaid ? `Fees collected · ${niceMonth(month)}` : `Fees not paid · ${niceMonth(month)}`,
+    sub: scope.label,
+    tiles: [
+      { label: "Collected", value: rupees(total), tone: "good" },
+      { label: "Paid", value: String(paidIds.size), tone: "info" },
+      { label: "Not paid", value: String(people.length - paidIds.size), tone: "bad" },
+    ],
+    tables,
+    notes: wantPaid ? [] : ["“Not paid” means no payment was recorded in this month. It doesn't know each student's instalment plan."],
+    follow: wantPaid ? ["Fees not paid this month"] : ["Fees collected this month"],
+  };
+}
+
+function personDetails(member: BatchMember, data: AssistantData): Answer {
+  const month = data.today.slice(0, 7);
+  const s = monthStats(data, member, month);
+  const all = data.marks.filter((m) => m.memberId === member.id && !OFF.has(m.status) && m.date <= data.today);
+  const allPresent = all.filter((m) => m.status === "present" || m.status === "late").length;
+  const work = data.assignments.filter((a) => a.memberId === member.id);
+  const done = work.filter((a) => a.status !== "pending").length;
+  const fees = data.fees.filter((f) => f.memberId === member.id).sort((a, b) => a.paidOn.localeCompare(b.paidOn));
+  const pending = work.filter((a) => a.status === "pending").sort((a, b) => b.dueOn.localeCompare(a.dueOn));
+  return {
+    kind: "answer",
+    title: member.fullName,
+    sub: `${batchName(data, member.batchId)} · ${shortPhone(member.phone)}${member.note ? ` · ${member.note}` : ""}`,
+    tiles: [
+      { label: "Attendance (all)", value: all.length ? `${Math.round((allPresent / all.length) * 100)}%` : "—", tone: "info" },
+      { label: `This month`, value: s.rate === null ? "—" : `${s.rate}%`, tone: (s.rate ?? 100) < 75 ? "bad" : "good" },
+      { label: "Assignments", value: `${done}/${work.length}`, tone: "info" },
+      { label: "Fees paid", value: rupees(fees.reduce((sum, f) => sum + f.amount, 0)), tone: "good" },
+    ],
+    tables: [
+      { title: `Absent this month (${s.absent})`, cols: ["Date"], rows: s.absentDays.map((d) => [niceDay(d)]), empty: "No absences this month." },
+      { title: `Pending assignments (${pending.length})`, cols: ["Assignment", "Due"], rows: pending.slice(0, 10).map((a) => [a.title, niceDay(a.dueOn)]), empty: "Nothing pending. 🎉" },
+      { title: `Payments (${fees.length})`, cols: ["Paid on", "Amount", "Mode"], rows: fees.slice(-6).reverse().map((f) => [niceDay(f.paidOn), rupees(f.amount), f.kind.toUpperCase()]), empty: "No payments recorded." },
+    ],
+    follow: [`Open profile`],
+  };
+}
+
+function help(data: AssistantData, extra?: string): Answer {
+  return {
+    kind: "help",
+    title: extra || "Ask me about attendance, assignments, fees or a student",
+    sub: `I read your live dashboard data: ${data.members.length} learners in ${data.batches.length} batches.`,
+    follow: SUGGESTIONS.slice(0, 6),
+  };
+}
+
+/** Read the question and answer it from the data. */
+export function answerQuestion(question: string, data: AssistantData): Answer {
+  const q = question.toLowerCase().replace(/[?!,]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!q) return help(data);
+
+  // "details of divya", "tell me about ravi", or just a name.
+  const detail = q.match(/^(?:show |give |get )?(?:me )?(?:the )?(?:full )?(?:details?|info(?:rmation)?|profile|report|record|status)\s*(?:of|for|about|on)?\s+(.+)$/)
+    || q.match(/^(?:tell me about|who is|about)\s+(.+)$/);
+  const TOPIC = /\babsent\b|\bpresent\b|attend|\bleave\b|\bnot marked\b|\bunmarked\b|\blate\b|assignment|submit|homework|\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bdues?\b/;
+  if (detail && !(q.startsWith("who is") && TOPIC.test(detail[1]!))) {
+    const { people } = findPeople(detail[1]!, data);
+    if (people.length === 1) return personDetails(people[0]!, data);
+    if (people.length > 1) return pickPerson(people, data);
+    return help(data, `I couldn't find a learner named “${detail[1]}”.`);
+  }
+
+  if (/\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bdues?\b|\bcollect/.test(q)) return feesView(q, data);
+  if (/assignment|submit|homework|\btask\b/.test(q)) {
+    if (/\bmost\b|\btop\b|\bhighest\b/.test(q)) return mostPending(q, data);
+    return assignmentStatus(q, data);
+  }
+  if (/\babsent\b|\bpresent\b|attend|\bleave\b|\bnot marked\b|\bunmarked\b|\blate\b|\bcame\b|\bbunk/.test(q)) {
+    if (/\bbelow\b|\bless than\b|\blow\b|\bunder\b|%/.test(q)) return lowAttendance(q, data);
+    if (/\btimes\b|\bmore than\b|\bfrequent|\bregular|\bmost\b|\boften\b|\brepeated/.test(q)) return frequentAbsentees(q, data);
+    return attendanceOnDay(q, data);
+  }
+
+  // Just a name typed in.
+  const { people, tokens } = findPeople(q, data);
+  if (tokens.length && people.length === 1) return personDetails(people[0]!, data);
+  if (tokens.length && people.length > 1 && people.length <= 12) return pickPerson(people, data);
+  return help(data, "I didn't quite get that. Try one of these:");
+}
+
+function pickPerson(people: BatchMember[], data: AssistantData): Answer {
+  return {
+    kind: "help",
+    title: `${people.length} learners match. Which one?`,
+    follow: people.slice(0, 8).map((m) => `Details of ${m.fullName}`),
+    sub: people.map((m) => `${m.fullName} (${batchName(data, m.batchId)})`).join(" · "),
+  };
+}
+
+/** Plain-text version of an answer for the Copy button / WhatsApp. */
+export function answerText(answer: Answer) {
+  const lines = [answer.title];
+  if (answer.sub) lines.push(answer.sub);
+  for (const tile of answer.tiles || []) lines.push(`${tile.label}: ${tile.value}`);
+  for (const table of answer.tables || []) {
+    lines.push("", table.title);
+    if (!table.rows.length) lines.push(table.empty || "None");
+    table.rows.forEach((row, i) => lines.push(`${i + 1}. ${row.map((c) => (typeof c === "object" ? ("text" in c ? c.text : "") : String(c))).join(" · ")}`));
+  }
+  return lines.join("\n");
+}

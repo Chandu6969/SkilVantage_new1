@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { answerQuestion, answerText, readDay, readMonth, type AssistantData } from "../src/lib/assistant";
+import type { AttendanceMark, BatchMember, ClassAssignment, FeePayment, TrainingBatch } from "../src/lib/types";
+
+const at = "2026-12-01T00:00:00.000Z";
+const batches = [
+  { id: "S", name: "SASI", label: "1st batch", learnerType: "student", sort: 1, createdAt: at, groupLink: "" },
+  { id: "W", name: "WISE", label: "2nd batch", learnerType: "student", sort: 2, createdAt: at, groupLink: "" },
+] as TrainingBatch[];
+const person = (id: string, batchId: string, fullName: string) => ({ id, batchId, fullName, phone: "9876543210", email: "", note: "", messaged: false, absentToday: false, createdAt: at }) as BatchMember;
+const members = [person("a", "S", "Divya Sri"), person("b", "S", "Ravi Kumar"), person("c", "W", "Sai Divya"), person("d", "W", "Anil T")];
+const mark = (memberId: string, date: string, status: AttendanceMark["status"]) => ({ id: `${memberId}${date}`, batchId: members.find((m) => m.id === memberId)!.batchId, memberId, date, status, createdAt: at }) as AttendanceMark;
+const marks = [
+  mark("a", "2026-12-07", "present"), mark("b", "2026-12-07", "absent"), mark("c", "2026-12-07", "present"),
+  mark("a", "2026-12-06", "absent"), mark("b", "2026-12-06", "absent"), mark("c", "2026-12-06", "leave"), mark("d", "2026-12-06", "present"),
+  mark("b", "2026-12-05", "absent"), mark("b", "2026-12-04", "absent"), mark("d", "2026-12-05", "noclass"),
+];
+const work = (memberId: string, title: string, dueOn: string, status: ClassAssignment["status"]) => ({ id: `${memberId}${title}`, batchId: members.find((m) => m.id === memberId)!.batchId, memberId, title, dueOn, status, createdAt: at }) as ClassAssignment;
+const assignments = [
+  work("a", "SQL practice set", "2026-12-06", "submitted"), work("b", "SQL practice set", "2026-12-06", "pending"),
+  work("c", "Python loops", "2026-12-05", "pending"), work("d", "Python loops", "2026-12-05", "reviewed"),
+  work("b", "Excel basics", "2026-12-01", "pending"),
+];
+const fees = [{ id: "f1", batchId: "S", memberId: "a", amount: 12000, kind: "upi", paidOn: "2026-12-03", note: "", createdAt: at }] as FeePayment[];
+const data: AssistantData = { batches, members, marks, assignments, fees, today: "2026-12-07" };
+const names = (q: string, table = 0) => (answerQuestion(q, data).tables?.[table]?.rows || []).map((r) => (typeof r[0] === "object" && "text" in r[0] ? r[0].text : String(r[0])));
+
+test("reads days and months", () => {
+  assert.equal(readDay("absent yesterday", "2026-12-07").day, "2026-12-06");
+  assert.equal(readDay("absent on 5 dec", "2026-12-07").day, "2026-12-05");
+  assert.equal(readDay("absent on 05/12/2026", "2026-12-07").day, "2026-12-05");
+  assert.equal(readDay("absent on saturday", "2026-12-07").day, "2026-12-05");
+  assert.equal(readMonth("fees last month", "2026-12-07"), "2026-11");
+});
+
+test("who was absent today / yesterday / in a batch", () => {
+  assert.deepEqual(names("Who was absent today?"), ["Ravi Kumar"]);
+  assert.deepEqual(names("who was absent yesterday"), ["Divya Sri", "Ravi Kumar"]);
+  assert.deepEqual(names("absent yesterday in wise"), []);
+  assert.deepEqual(names("who was on leave yesterday"), ["Sai Divya"]);
+  assert.deepEqual(names("who is not marked today"), ["Anil T"]);
+  assert.deepEqual(names("who was present today in sasi"), ["Divya Sri"]);
+});
+
+test("frequent absentees and low attendance ignore no-class days", () => {
+  assert.deepEqual(names("absent more than 3 times this month"), ["Ravi Kumar"]);
+  assert.deepEqual(names("attendance below 75% this month"), ["Ravi Kumar", "Divya Sri", "Sai Divya"]);
+});
+
+test("assignment status", () => {
+  assert.deepEqual(names("who has not submitted the latest assignment"), ["Ravi Kumar"]);
+  assert.deepEqual(names("who submitted sql practice set"), ["Divya Sri"]);
+  assert.deepEqual(names("who has not submitted python loops"), ["Sai Divya"]);
+  assert.deepEqual(names("most pending assignments"), ["Ravi Kumar", "Sai Divya"]);
+});
+
+test("fees", () => {
+  assert.deepEqual(names("fees not paid this month"), ["Anil T", "Ravi Kumar", "Sai Divya"]);
+  assert.deepEqual(names("fees collected this month"), ["Divya Sri"]);
+});
+
+test("student details and names", () => {
+  assert.equal(answerQuestion("details of ravi", data).title, "Ravi Kumar");
+  assert.equal(answerQuestion("anil", data).title, "Anil T");
+  assert.equal(answerQuestion("divya", data).kind, "help"); // two Divyas → asks which one
+  assert.equal(answerQuestion("blah blah", data).kind, "help");
+  assert.match(answerText(answerQuestion("Who was absent today?", data)), /1\. Ravi Kumar/);
+});

@@ -1108,3 +1108,24 @@
   opacity: 1;
   background-color: rgb(20 150 124 / 0.14);
 }
+
+/* ---------- Ask AI assistant ---------- */
+.ask-fab {
+  background: linear-gradient(120deg, #0f807c, #4f6dff 55%, #da70d6);
+  background-size: 200% 100%;
+  animation: ask-flow 6s ease-in-out infinite;
+  box-shadow: 0 10px 30px -8px rgb(79 109 255 / 0.6);
+}
+.ask-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 34px -8px rgb(79 109 255 / 0.75); }
+.ask-spark { animation: ask-twinkle 2.4s ease-in-out infinite; }
+.ask-head { background: linear-gradient(120deg, #0a514d, #139488 45%, #4f6dff); }
+.ask-send { background: linear-gradient(120deg, #139488, #4f6dff); }
+.ask-in { animation: ask-in 260ms ease-out both; }
+.ask-dot { animation: ask-dot 900ms ease-in-out infinite; }
+@keyframes ask-flow { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
+@keyframes ask-twinkle { 0%, 100% { transform: scale(1) rotate(0); opacity: 1; } 50% { transform: scale(1.2) rotate(20deg); opacity: 0.85; } }
+@keyframes ask-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ask-dot { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ask-fab, .ask-spark, .ask-in, .ask-dot { animation: none; }
+}
