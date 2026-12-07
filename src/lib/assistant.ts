@@ -36,6 +36,7 @@ export const SUGGESTIONS = [
   "Who is not marked today?",
   "Absent 3 or more times this month",
   "Attendance below 75% this month",
+  "100% attendance this month",
   "Who has not submitted the latest assignment?",
   "Who submitted the latest assignment?",
   "Most pending assignments",
@@ -248,29 +249,71 @@ function frequentAbsentees(q: string, data: AssistantData): Answer {
   };
 }
 
-function lowAttendance(q: string, data: AssistantData): Answer {
-  const month = readMonth(q, data.today);
-  const m = q.match(/(\d{1,3})\s*%/) || q.match(/below\s*(\d{1,3})/);
-  const limit = m ? Number(m[1]) : 75;
+/** Overall (all marked days) or one month. */
+function readPeriod(q: string, today: string): { month: string | null; label: string } {
+  if (/\boverall\b|\ball time\b|\btotal\b|\btraining\b|\bso far\b|\bfrom (the )?start\b|\bsince joining\b/.test(q)) return { month: null, label: "Overall" };
+  const month = readMonth(q, today);
+  return { month, label: niceMonth(month) };
+}
+
+function rateStats(data: AssistantData, member: BatchMember, month: string | null) {
+  if (month) return monthStats(data, member, month);
+  const own = data.marks.filter((m) => m.memberId === member.id && m.date <= data.today);
+  const present = own.filter((m) => m.status === "present" || m.status === "late").length;
+  const absent = own.filter((m) => m.status === "absent").length;
+  const leave = own.filter((m) => m.status === "leave").length;
+  const counted = own.filter((m) => !OFF.has(m.status)).length;
+  return { present, absent, leave, counted, rate: counted ? Math.round((present / counted) * 100) : null, absentDays: own.filter((m) => m.status === "absent").map((m) => m.date).sort() };
+}
+
+/**
+ * "below 75%", "less than 60%" → under the limit.
+ * "100%", "perfect / full attendance", "never absent", "above 90%", "at least 80%" → at or over it.
+ */
+function attendanceRate(q: string, data: AssistantData): Answer {
+  const period = readPeriod(q, data.today);
   const scope = readScope(q, data);
-  const all = roster(data, scope.batches).map((member) => ({ member, s: monthStats(data, member, month) })).filter((x) => x.s.rate !== null);
-  const rows = all.filter((x) => (x.s.rate ?? 100) < limit).sort((a, b) => (a.s.rate ?? 0) - (b.s.rate ?? 0));
+  const pct = q.match(/(\d{1,3})\s*(?:%|percent)/);
+  const low = /\bbelow\b|\bless than\b|\bunder\b|\blow\b|\bpoor\b|\bweak\b|<\s*\d/.test(q);
+  const perfect = /\bperfect\b|\bfull attendance\b|\bnever (been )?absent\b|\bno absen|\b100\s*(?:%|percent)/.test(q);
+  const strictHigh = /\babove\b|\bmore than\b|\bover\b|\bgreater than\b|>\s*\d/.test(q) && !/>=/.test(q);
+  const limit = perfect ? 100 : pct ? Math.min(100, Number(pct[1])) : low ? 75 : 90;
+  const all = roster(data, scope.batches)
+    .map((member) => ({ member, s: rateStats(data, member, period.month) }))
+    .filter((x) => x.s.rate !== null);
   const avg = all.length ? Math.round(all.reduce((sum, x) => sum + (x.s.rate ?? 0), 0) / all.length) : null;
+  const rows = low
+    ? all.filter((x) => (x.s.rate ?? 100) < limit).sort((a, b) => (a.s.rate ?? 0) - (b.s.rate ?? 0))
+    : all.filter((x) => (strictHigh && !perfect ? (x.s.rate ?? 0) > limit : (x.s.rate ?? 0) >= limit)).sort((a, b) => (b.s.rate ?? 0) - (a.s.rate ?? 0) || b.s.present - a.s.present || a.member.fullName.localeCompare(b.member.fullName));
+  const title = low ? `Attendance below ${limit}%` : perfect ? "100% attendance" : `Attendance ${strictHigh ? "above" : "at least"} ${limit}%`;
+  const other = period.month ? "overall" : "this month";
+  const scopeWord = scope.label === "All batches" ? "" : ` in ${scope.label}`;
   return {
     kind: "answer",
-    title: `Attendance below ${limit}% · ${niceMonth(month)}`,
-    sub: scope.label,
+    title: `${title} · ${period.label}`,
+    sub: `${scope.label} · ${all.length} learners with marked classes`,
     tiles: [
-      { label: "Below limit", value: String(rows.length), tone: rows.length ? "bad" : "good" },
+      { label: low ? "Below limit" : "Learners", value: String(rows.length), tone: low ? (rows.length ? "bad" : "good") : rows.length ? "good" : "warn" },
       { label: "Average", value: avg === null ? "—" : `${avg}%`, tone: "info" },
     ],
     tables: [{
       title: "Learners",
       cols: ["Name", "Batch", "Attendance", "Present", "Absent", "Leave"],
-      rows: rows.map(({ member, s }) => [personLink(member), batchName(data, member.batchId), { pill: (s.rate ?? 0) < 50 ? "bad" : "warn", text: `${s.rate}%` }, s.present, s.absent, s.leave]),
-      empty: `Everyone is at ${limit}% or above.`,
+      rows: rows.map(({ member, s }) => [
+        personLink(member),
+        batchName(data, member.batchId),
+        { pill: (s.rate ?? 0) >= 90 ? "good" : (s.rate ?? 0) >= 75 ? "info" : (s.rate ?? 0) >= 50 ? "warn" : "bad", text: `${s.rate}%` },
+        s.present,
+        s.absent,
+        s.leave,
+      ]),
+      empty: low ? `Everyone is at ${limit}% or above.` : perfect ? "No one has 100% attendance for this period yet." : `No one is at ${limit}% or above.`,
     }],
-    follow: ["Absent 3 or more times this month", "Who was absent today?"],
+    notes: period.month ? [] : ["Overall counts every marked class since the batch started. Holidays and no-class days are left out."],
+    follow: [
+      `${perfect ? "100% attendance" : low ? `Attendance below ${limit}%` : `Attendance at least ${limit}%`}${scopeWord} ${other}`,
+      low ? `100% attendance${scopeWord} this month` : `Attendance below 75%${scopeWord} this month`,
+    ],
   };
 }
 
@@ -451,8 +494,8 @@ export function answerQuestion(question: string, data: AssistantData): Answer {
     if (/\bmost\b|\btop\b|\bhighest\b/.test(q)) return mostPending(q, data);
     return assignmentStatus(q, data);
   }
-  if (/\babsent\b|\bpresent\b|attend|\bleave\b|\bnot marked\b|\bunmarked\b|\blate\b|\bcame\b|\bbunk/.test(q)) {
-    if (/\bbelow\b|\bless than\b|\blow\b|\bunder\b|%/.test(q)) return lowAttendance(q, data);
+  if (/\babsent\b|\bpresent\b|attend|\bleave\b|\bnot marked\b|\bunmarked\b|\blate\b|\bcame\b|\bbunk|\bperfect\b/.test(q)) {
+    if (/\bbelow\b|\bless than\b|\blow\b|\bunder\b|%|\bpercent\b|\bperfect\b|\bfull attendance\b|\bnever (been )?absent\b|\bno absen|\babove\b|\bat least\b.*%/.test(q)) return attendanceRate(q, data);
     if (/\btimes\b|\bmore than\b|\bfrequent|\bregular|\bmost\b|\boften\b|\brepeated/.test(q)) return frequentAbsentees(q, data);
     return attendanceOnDay(q, data);
   }

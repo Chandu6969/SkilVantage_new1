@@ -51,6 +51,19 @@ test("frequent absentees and low attendance ignore no-class days", () => {
   assert.deepEqual(names("attendance below 75% this month"), ["Ravi Kumar", "Divya Sri", "Sai Divya"]);
 });
 
+test("100% / perfect / above attendance", () => {
+  // December: Divya 1/2 = 50%, Ravi 0/4 = 0%, Sai 1/2 = 50% (leave counts), Anil 1/1 = 100% (no-class day ignored)
+  assert.deepEqual(names("who has 100% attendance in sasi"), []);
+  assert.deepEqual(names("who has 100% attendance"), ["Anil T"]);
+  assert.deepEqual(names("perfect attendance in wise"), ["Anil T"]);
+  assert.deepEqual(names("who was never absent this month"), ["Anil T"]);
+  assert.deepEqual(names("attendance above 40%"), ["Anil T", "Divya Sri", "Sai Divya"]);
+  assert.deepEqual(names("attendance at least 50% in sasi"), ["Divya Sri"]);
+  assert.equal(answerQuestion("who has 100% attendance in sasi", data).title, "100% attendance · December 2026");
+  assert.equal(answerQuestion("100% attendance overall", data).title, "100% attendance · Overall");
+  assert.deepEqual(names("attendance below 75% this month"), ["Ravi Kumar", "Divya Sri", "Sai Divya"]);
+});
+
 test("assignment status", () => {
   assert.deepEqual(names("who has not submitted the latest assignment"), ["Ravi Kumar"]);
   assert.deepEqual(names("who submitted sql practice set"), ["Divya Sri"]);
