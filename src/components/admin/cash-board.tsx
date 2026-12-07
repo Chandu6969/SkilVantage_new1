@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchField } from "@/components/admin/search-field";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Printer } from "lucide-react";
@@ -338,7 +339,7 @@ export function CashBoard({ book, entries, batches, people, teachers }: { book: 
             </a>
           </div>
           <div className="grid gap-2 px-4 pb-4 sm:grid-cols-2 xl:grid-cols-[1.4fr_repeat(3,0.8fr)_auto] sm:px-5">
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search description, party or reference" className={control} />
+            <SearchField value={query} onChange={setQuery} label="Search cash and bank entries" placeholder="Search description, party or reference" className={`${control} w-full`} />
             <select value={month} onChange={(event) => setMonth(event.target.value)} aria-label="Month" className={control}>
               <option value="">All months</option>
               {months.map((key) => <option key={key} value={key}>{monthTitle(key)}</option>)}

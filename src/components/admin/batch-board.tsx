@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchField } from "@/components/admin/search-field";
 import Link from "next/link";
 import { Check, MessageCircle, Pencil, Printer, Search, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -267,16 +268,16 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
           <div className="h-full rounded-full" style={{ width: rows.length ? `${(sent / rows.length) * 100}%` : "0%", background: `linear-gradient(90deg, ${look.from}, ${look.to})` }} />
         </div>
-        <label className="relative mt-3 block">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--desk-muted)]" />
-          <span className="sr-only">Search {noun}s</span>
-          <input
+        <div className="mt-3 text-[var(--desk-text)]">
+          <SearchField
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
+            label={`Search ${noun}s`}
             placeholder={`Search ${noun} name or number…`}
-            className="h-11 w-full rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] pr-3 pl-9 text-sm outline-none focus:border-[var(--desk-muted)]"
+            leading={<Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--desk-muted)]" />}
+            className="h-11 w-full rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card-2)] pl-9 text-sm outline-none focus:border-[var(--desk-muted)]"
           />
-        </label>
+        </div>
         <ul className="mt-3 grid max-h-[26rem] gap-2 overflow-y-auto pr-1">
           {visible.length === 0 ? (
             <li className="rounded-xl border border-dashed border-[var(--desk-line)] px-4 py-6 text-center text-sm text-[var(--desk-muted)]">

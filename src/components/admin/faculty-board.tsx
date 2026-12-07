@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchField } from "@/components/admin/search-field";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -312,7 +313,9 @@ export function FacultyBoard({ teachers, pays, today }: { teachers: Faculty[]; p
             </label>
             <label className="text-xs text-[#9aa6bd]">
               Name
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search a teacher" className="mt-1 h-10 w-full rounded-xl bg-[#232a3d] px-3 text-sm text-white outline-none placeholder:text-[#7f8aa3]" />
+              <span className="mt-1 block text-white">
+                <SearchField value={query} onChange={setQuery} placeholder="Search a teacher" className="h-10 w-full rounded-xl bg-[#232a3d] px-3 text-sm text-white outline-none placeholder:text-[#7f8aa3]" />
+              </span>
             </label>
           </div>
         ) : null}
