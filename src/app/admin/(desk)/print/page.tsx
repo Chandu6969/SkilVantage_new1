@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Letterhead } from "@/components/admin/letterhead";
@@ -6,6 +7,7 @@ import { StudentProfileSheet } from "@/components/admin/student-profile";
 import { AttendanceRegister, type RegisterCode, type RegisterStudent } from "@/components/admin/attendance-register";
 import { HOLIDAY_NAMES } from "@/lib/holiday-names";
 import { isOffDay } from "@/lib/class-days";
+import { reportFileTitle } from "@/lib/report-names";
 import { buildStudentProfile } from "@/lib/student-profile";
 import { displayPhone } from "@/lib/batches";
 import { classPay } from "@/lib/faculty";
@@ -41,9 +43,6 @@ function generatedStamp() {
   }).format(new Date());
 }
 
-function safeFile(value: string) {
-  return value.replace(/[^\w.-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "batch";
-}
 
 function toneOf(learnerType: LearnerType): ReportTone {
   return learnerType === "professional" ? "professional" : "student";
@@ -84,8 +83,43 @@ function monthName(key: string) {
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-export default async function PrintPage({ searchParams }: { searchParams: Promise<{ section?: string; batch?: string; date?: string; id?: string; month?: string; audience?: string; span?: string; student?: string }> }) {
+type PrintParams = { section?: string; batch?: string; date?: string; id?: string; month?: string; audience?: string; span?: string; student?: string };
+
+/** The page title becomes the default file name in the browser's "Save as PDF". */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<PrintParams> }): Promise<Metadata> {
+  return { title: { absolute: await printTitle(await searchParams) } };
+}
+
+async function printTitle(params: PrintParams) {
+  const store = getStore();
+  const section = params.section === "assignments" || params.section === "teachers" || params.section === "person" || params.section === "cash" ? params.section : "attendance";
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Calcutta" });
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date || "") ? params.date! : today;
+  const month = /^\d{4}-\d{2}$/.test(params.month || "") ? params.month! : section === "teachers" ? today.slice(0, 7) : "";
+  try {
+    const batches = await store.listBatches();
+    const batch = batches.find((item) => item.id === params.batch);
+    let personName = "";
+    let professional = false;
+    if (section === "person") {
+      const members = (await Promise.all(batches.map((item) => store.listMembers(item.id)))).flat();
+      const member = members.find((item) => item.id === params.id);
+      personName = member?.fullName || "";
+      professional = batches.find((item) => item.id === member?.batchId)?.learnerType === "professional";
+    } else if (section === "assignments" && params.span === "student" && batch) {
+      personName = (await store.listMembers(batch.id)).find((item) => item.id === params.student)?.fullName || "";
+    } else if (section === "teachers" && params.id) {
+      personName = (await store.listFaculty()).find((item) => item.id === params.id)?.fullName || "";
+    }
+    return reportFileTitle({ section, date, month, span: params.span, batchName: section === "attendance" || section === "assignments" ? batch?.name : undefined, personName, professional });
+  } catch {
+    return reportFileTitle({ section, date, month, span: params.span });
+  }
+}
+
+export default async function PrintPage({ searchParams }: { searchParams: Promise<PrintParams> }) {
   const params = await searchParams;
+  const pdfName = `${await printTitle(params)}.pdf`;
   const section = params.section === "assignments" || params.section === "teachers" || params.section === "person" || params.section === "cash" ? params.section : "attendance";
   const store = getStore();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Calcutta" });
@@ -214,7 +248,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         report={report}
         back="/admin/cash"
         summary={`Skilvantage cash book\nCash ${rupees(snapshot.cash)}\nBank ${rupees(snapshot.bank)}\nNet ${rupees(snapshot.net)}`}
-        fileName="Skilvantage-cash-book.pdf"
+        fileName={pdfName}
       />
     );
   }
@@ -330,7 +364,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         brand
         back="/admin/attendance"
         summary={`Skilvantage daily attendance\n${dayStamp(date)}\nPresent ${present}\nAbsent ${absent}\nLeave ${leave}\nLate join ${late}\nHoliday ${holiday}\nAttendance ${rate}`}
-        fileName={`Skilvantage-daily-${date}.pdf`}
+        fileName={pdfName}
       />
     );
   }
@@ -347,7 +381,6 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   const members = (await store.listMembers(batch.id)).sort((a, b) => a.fullName.localeCompare(b.fullName));
   const tone = toneOf(batch.learnerType);
   const audience = batch.learnerType === "professional" ? "Professionals" : "Students";
-  const fileName = `Skilvantage-${safeFile(batch.name)}-${date}.pdf`;
 
   if (section === "assignments" && params.span === "student") {
     const learner = members.find((member) => member.id === params.student);
@@ -383,7 +416,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         brand
         back="/admin/assignments"
         summary={`Skilvantage assignment history\n${learner.fullName}\n${items.length} assignments, ${completion} complete`}
-        fileName={`Skilvantage-${safeFile(learner.fullName)}-assignments.pdf`}
+        fileName={pdfName}
       />
     );
   }
@@ -426,7 +459,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         brand
         back="/admin/assignments"
         summary={`Skilvantage ${batch.name} assignments\n${period}\n${items.length} pieces of work`}
-        fileName={monthly ? `Skilvantage-${safeFile(batch.name)}-${monthKey}.pdf` : fileName}
+        fileName={pdfName}
       />
     );
   }
@@ -471,7 +504,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       brand
       back="/admin/attendance"
       summary={`Skilvantage ${batch.name}\n${dayStamp(date)}\nPresent ${present}\nAbsent ${absent}\nLeave ${leave}\nLate join ${late}\nHoliday ${holiday}\nAttendance ${rate}`}
-      fileName={fileName}
+      fileName={pdfName}
     />
   );
 }
