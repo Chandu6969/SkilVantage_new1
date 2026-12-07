@@ -71,6 +71,26 @@ test("assignment status", () => {
   assert.deepEqual(names("most pending assignments"), ["Ravi Kumar", "Sai Divya"]);
 });
 
+test("per-student assignment questions", () => {
+  // Given so far: Divya 1/1, Ravi 0/2, Sai 0/1, Anil 1/1
+  assert.deepEqual(names("who submitted all assignments"), ["Anil T", "Divya Sri"]);
+  assert.deepEqual(names("who submitted all assignments in sasi"), ["Divya Sri"]);
+  assert.deepEqual(names("100% assignments in wise"), ["Anil T"]);
+  assert.deepEqual(names("who never submitted any assignment"), ["Ravi Kumar", "Sai Divya"]);
+  assert.deepEqual(names("assignment submission below 50%"), ["Ravi Kumar", "Sai Divya"]);
+  assert.deepEqual(names("who has 2 or more pending assignments"), ["Ravi Kumar"]);
+  assert.deepEqual(names("more than 1 pending assignments"), ["Ravi Kumar"]);
+  assert.equal(answerQuestion("who submitted all assignments", data).title, "Submitted every assignment · Overall");
+  assert.equal(answerQuestion("who submitted all assignments this month", data).title, "Submitted every assignment · December 2026");
+  // the "latest assignment" and named questions still work
+  assert.deepEqual(names("who has not submitted the latest assignment"), ["Ravi Kumar"]);
+  assert.deepEqual(names("who has not submitted assignment due 5 dec"), ["Sai Divya"]);
+  // a list of assignments
+  const list = answerQuestion("assignments this month in wise", data);
+  assert.equal(list.title, "Assignments · December 2026");
+  assert.equal(list.tables?.[0]?.rows.length, 1);
+});
+
 test("fees", () => {
   assert.deepEqual(names("fees not paid this month"), ["Anil T", "Ravi Kumar", "Sai Divya"]);
   assert.deepEqual(names("fees collected this month"), ["Divya Sri"]);

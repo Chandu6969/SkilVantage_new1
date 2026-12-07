@@ -40,6 +40,8 @@ export const SUGGESTIONS = [
   "Who has not submitted the latest assignment?",
   "Who submitted the latest assignment?",
   "Most pending assignments",
+  "Submitted all assignments",
+  "Never submitted an assignment",
   "Fees not paid this month",
   "Fees collected this month",
 ];
@@ -368,6 +370,129 @@ function assignmentStatus(q: string, data: AssistantData): Answer {
   };
 }
 
+/** Assignments given in a period (due on or before today), per learner. */
+function workStats(data: AssistantData, member: BatchMember, month: string | null) {
+  const own = data.assignments.filter((a) => a.memberId === member.id && a.dueOn <= data.today && (!month || a.dueOn.startsWith(month)));
+  const done = own.filter((a) => a.status === "submitted" || a.status === "reviewed").length;
+  const reviewed = own.filter((a) => a.status === "reviewed").length;
+  return { total: own.length, done, reviewed, pending: own.length - done, rate: own.length ? Math.round((done / own.length) * 100) : null };
+}
+
+/** For assignments, "overall" is the default; say "this month" / a month name to narrow it. */
+function readWorkPeriod(q: string, today: string): { month: string | null; label: string } {
+  if (/\bthis month\b|\blast month\b|\bprevious month\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/.test(q)) {
+    const month = readMonth(q, today);
+    return { month, label: niceMonth(month) };
+  }
+  return { month: null, label: "Overall" };
+}
+
+/**
+ * Per-learner submission: "submitted all assignments", "100%", "below 50%", "at least 80%",
+ * "never submitted any", "more than 3 pending", "3 or more pending".
+ */
+function assignmentRate(q: string, data: AssistantData): Answer {
+  const period = readWorkPeriod(q, data.today);
+  const scope = readScope(q, data);
+  const all = roster(data, scope.batches).map((member) => ({ member, s: workStats(data, member, period.month) })).filter((x) => x.s.total > 0);
+  const pendingCount = /\bpending\b|\bnot submitted\b|\bmissed\b|\bdue\b/.test(q) && /\d/.test(q) && !/%|percent/.test(q);
+  const never = /\bnever\b|\bnot (a )?single\b|\bnone\b|\bzero\b|\bno assignments? submitted\b|\bnothing submitted\b|\bnot submitted any\b|\bhaven'?t submitted any\b/.test(q);
+  const pct = q.match(/(\d{1,3})\s*(?:%|percent)/);
+  const low = /\bbelow\b|\bless than\b|\bunder\b|\blow\b|\bpoor\b|\bweak\b/.test(q);
+  const perfect = !low && (/\ball (the |their )?assignments\b|\bevery assignment\b|\bfully\b|\bcompleted all\b|\bnothing pending\b|\bno pending\b|\b100\s*(?:%|percent)/.test(q));
+  const strictHigh = /\babove\b|\bmore than\b|\bover\b|\bgreater than\b/.test(q);
+  let rows = all;
+  let title = "";
+  let empty = "";
+  if (pendingCount) {
+    const min = readNumber(q, 3);
+    rows = all.filter((x) => x.s.pending >= min).sort((a, b) => b.s.pending - a.s.pending || a.member.fullName.localeCompare(b.member.fullName));
+    title = `${min}+ pending assignments`;
+    empty = `No one has ${min} or more pending.`;
+  } else if (never) {
+    rows = all.filter((x) => x.s.done === 0).sort((a, b) => b.s.total - a.s.total || a.member.fullName.localeCompare(b.member.fullName));
+    title = "Never submitted an assignment";
+    empty = "Everyone has submitted at least one assignment. 🎉";
+  } else if (perfect) {
+    rows = all.filter((x) => x.s.pending === 0).sort((a, b) => b.s.total - a.s.total || a.member.fullName.localeCompare(b.member.fullName));
+    title = "Submitted every assignment";
+    empty = "No one has submitted every assignment yet.";
+  } else {
+    const limit = pct ? Math.min(100, Number(pct[1])) : low ? 50 : 80;
+    rows = low
+      ? all.filter((x) => (x.s.rate ?? 0) < limit).sort((a, b) => (a.s.rate ?? 0) - (b.s.rate ?? 0) || b.s.pending - a.s.pending)
+      : all.filter((x) => (strictHigh ? (x.s.rate ?? 0) > limit : (x.s.rate ?? 0) >= limit)).sort((a, b) => (b.s.rate ?? 0) - (a.s.rate ?? 0) || a.member.fullName.localeCompare(b.member.fullName));
+    title = low ? `Submission below ${limit}%` : `Submission ${strictHigh ? "above" : "at least"} ${limit}%`;
+    empty = low ? `Everyone has handed in ${limit}% or more.` : `No one has handed in ${limit}% or more.`;
+  }
+  const given = all.reduce((sum, x) => sum + x.s.total, 0);
+  const handed = all.reduce((sum, x) => sum + x.s.done, 0);
+  const scopeWord = scope.label === "All batches" ? "" : ` in ${scope.label}`;
+  const other = period.month ? "overall" : "this month";
+  return {
+    kind: "answer",
+    title: `${title} · ${period.label}`,
+    sub: `${scope.label} · ${all.length} learners with assignments`,
+    tiles: [
+      { label: "Learners", value: String(rows.length), tone: never || pendingCount || /below/.test(title) ? (rows.length ? "bad" : "good") : rows.length ? "good" : "warn" },
+      { label: "Handed in", value: given ? `${Math.round((handed / given) * 100)}%` : "—", tone: "info" },
+      { label: "Pending", value: String(given - handed), tone: "warn" },
+    ],
+    tables: [{
+      title: "Learners",
+      cols: ["Name", "Batch", "Handed in", "Done", "Pending", "Given"],
+      rows: rows.map(({ member, s }) => [
+        personLink(member),
+        batchName(data, member.batchId),
+        { pill: (s.rate ?? 0) >= 90 ? "good" : (s.rate ?? 0) >= 60 ? "info" : (s.rate ?? 0) >= 30 ? "warn" : "bad", text: `${s.rate}%` },
+        s.done,
+        s.pending,
+        s.total,
+      ]),
+      empty,
+    }],
+    notes: ["Counts assignments due on or before today. Submitted and reviewed both count as handed in."],
+    follow: [
+      `${never ? "Never submitted an assignment" : perfect ? "Submitted all assignments" : title}${scopeWord} ${other}`,
+      perfect ? `Assignment submission below 50%${scopeWord}` : `Submitted all assignments${scopeWord}`,
+    ],
+  };
+}
+
+/** "assignments this month in wise": each assignment with how many handed in. */
+function assignmentList(q: string, data: AssistantData): Answer {
+  const period = readWorkPeriod(q, data.today);
+  const scope = readScope(q, data);
+  const ids = new Set(scope.batches.map((b) => b.id));
+  const pool = data.assignments.filter((a) => ids.has(a.batchId) && (!period.month || a.dueOn.startsWith(period.month)));
+  const groups = new Map<string, ClassAssignment[]>();
+  for (const a of pool) {
+    const key = `${a.dueOn}|${a.batchId}|${a.title}`;
+    groups.set(key, [...(groups.get(key) || []), a]);
+  }
+  const rows = [...groups.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([key, list]) => {
+      const [dueOn, batchId, title] = key.split("|");
+      const done = list.filter((a) => a.status !== "pending").length;
+      const rate = Math.round((done / list.length) * 100);
+      return [niceDay(dueOn!), title!, batchName(data, batchId!), `${done}/${list.length}`, { pill: rate >= 80 ? "good" : rate >= 50 ? "info" : rate >= 25 ? "warn" : "bad", text: `${rate}%` }] as Cell[];
+    });
+  const done = pool.filter((a) => a.status !== "pending").length;
+  return {
+    kind: "answer",
+    title: `Assignments · ${period.label}`,
+    sub: scope.label,
+    tiles: [
+      { label: "Assignments", value: String(groups.size) },
+      { label: "Handed in", value: pool.length ? `${Math.round((done / pool.length) * 100)}%` : "—", tone: "info" },
+      { label: "Pending", value: String(pool.length - done), tone: "warn" },
+    ],
+    tables: [{ title: "Each assignment", cols: ["Due", "Assignment", "Batch", "Done", "Rate"], rows, empty: "No assignments in this period." }],
+    follow: ["Who has not submitted the latest assignment?", "Submitted all assignments"],
+  };
+}
+
 function mostPending(q: string, data: AssistantData): Answer {
   const scope = readScope(q, data);
   const people = roster(data, scope.batches);
@@ -489,9 +614,14 @@ export function answerQuestion(question: string, data: AssistantData): Answer {
     return help(data, `I couldn't find a learner named “${detail[1]}”.`);
   }
 
-  if (/\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bdues?\b|\bcollect/.test(q)) return feesView(q, data);
-  if (/assignment|submit|homework|\btask\b/.test(q)) {
+  if (/\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bcollect/.test(q) || (/\bdues?\b/.test(q) && !/assignment|submit|homework/.test(q))) return feesView(q, data);
+  if (/assignment|submit|homework|\btask\b|\bpending\b/.test(q)) {
     if (/\bmost\b|\btop\b|\bhighest\b/.test(q)) return mostPending(q, data);
+    const titled = data.assignments.some((a) => q.includes(a.title.toLowerCase()));
+    if (!titled && (/%|\bpercent\b|\ball (the |their )?assignments\b|\bevery assignment\b|\bcompleted all\b|\bnever\b|\bnone\b|\bzero\b|\bany assignment|\bbelow\b|\babove\b|\bat least\b|\bless than\b|\bno pending\b|\bnothing pending\b/.test(q) || (/\bpending\b/.test(q) && /\d/.test(q)) || (/\bmore than\b/.test(q) && !/\btimes\b/.test(q)))) {
+      return assignmentRate(q, data);
+    }
+    if (!titled && !/\bwho\b|\bwhich\b|\bsubmitted\b|\bsubmit\b|\bnot\b|\bpending\b|\blatest\b|\btoday\b|\byesterday\b|\bdue\b/.test(q)) return assignmentList(q, data);
     return assignmentStatus(q, data);
   }
   if (/\babsent\b|\bpresent\b|attend|\bleave\b|\bnot marked\b|\bunmarked\b|\blate\b|\bcame\b|\bbunk|\bperfect\b/.test(q)) {
