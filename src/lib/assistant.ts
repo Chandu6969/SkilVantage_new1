@@ -34,7 +34,7 @@ export const SUGGESTIONS = [
   "Who was absent today?",
   "Who was absent yesterday?",
   "Who is not marked today?",
-  "Absent more than 3 times this month",
+  "Absent 3 or more times this month",
   "Attendance below 75% this month",
   "Who has not submitted the latest assignment?",
   "Who submitted the latest assignment?",
@@ -108,8 +108,11 @@ export function readMonth(q: string, today: string): string {
   return today.slice(0, 7);
 }
 
+/** "more than 3" → 4, "at least 3" / "3 or more" / "3+" → 3. */
 function readNumber(q: string, fallback: number) {
-  const m = q.match(/\b(?:more than|over|above|at least|>=?|minimum|min)\s*(\d+)/) || q.match(/\b(\d+)\s*(?:\+|or more)/);
+  const strict = q.match(/(?:\bmore than|\bover|\babove|>)\s*(\d+)/);
+  if (strict) return Number(strict[1]) + 1;
+  const m = q.match(/(?:\bat least|>=|\bminimum|\bmin)\s*(\d+)/) || q.match(/\b(\d+)\s*(?:\+|or more\b|times or more)/);
   return m ? Number(m[1]) : fallback;
 }
 
@@ -218,7 +221,7 @@ function attendanceOnDay(q: string, data: AssistantData): Answer {
       empty: want === "absent" ? "Nobody was marked absent. 🎉" : want === "open" ? "Everyone is marked." : "No one in this list.",
     }],
     notes,
-    follow: want === "absent" ? [`Who is not marked ${day === data.today ? "today" : "on " + niceDay(day)}?`, "Absent more than 3 times this month"] : ["Who was absent today?", "Attendance below 75% this month"],
+    follow: want === "absent" ? [`Who is not marked ${day === data.today ? "today" : "on " + niceDay(day)}?`, "Absent 3 or more times this month"] : ["Who was absent today?", "Attendance below 75% this month"],
   };
 }
 
@@ -267,7 +270,7 @@ function lowAttendance(q: string, data: AssistantData): Answer {
       rows: rows.map(({ member, s }) => [personLink(member), batchName(data, member.batchId), { pill: (s.rate ?? 0) < 50 ? "bad" : "warn", text: `${s.rate}%` }, s.present, s.absent, s.leave]),
       empty: `Everyone is at ${limit}% or above.`,
     }],
-    follow: ["Absent more than 3 times this month", "Who was absent today?"],
+    follow: ["Absent 3 or more times this month", "Who was absent today?"],
   };
 }
 

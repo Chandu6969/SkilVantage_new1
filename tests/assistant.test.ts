@@ -44,7 +44,10 @@ test("who was absent today / yesterday / in a batch", () => {
 });
 
 test("frequent absentees and low attendance ignore no-class days", () => {
+  assert.deepEqual(names("absent 3 or more times this month"), ["Ravi Kumar"]);
   assert.deepEqual(names("absent more than 3 times this month"), ["Ravi Kumar"]);
+  assert.deepEqual(names("absent more than 4 times this month"), []);
+  assert.deepEqual(names("absent at least 2 times this month"), ["Ravi Kumar"]);
   assert.deepEqual(names("attendance below 75% this month"), ["Ravi Kumar", "Divya Sri", "Sai Divya"]);
 });
 
