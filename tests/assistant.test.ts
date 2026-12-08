@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { answerQuestion, answerText, readDay, readMonth, type AssistantData } from "../src/lib/assistant";
-import type { AttendanceMark, BatchMember, ClassAssignment, FeePayment, TrainingBatch } from "../src/lib/types";
+import type { AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Faculty, FacultyPay, FeePayment, TrainingBatch } from "../src/lib/types";
 
 const at = "2026-12-01T00:00:00.000Z";
 const batches = [
@@ -23,7 +23,19 @@ const assignments = [
   work("b", "Excel basics", "2026-12-01", "pending"),
 ];
 const fees = [{ id: "f1", batchId: "S", memberId: "a", amount: 12000, kind: "upi", paidOn: "2026-12-03", note: "", createdAt: at }] as FeePayment[];
-const data: AssistantData = { batches, members, marks, assignments, fees, today: "2026-12-07" };
+const faculty = [{ id: "t1", fullName: "Lova Raj", phone: "7661041185", email: "", course: "data-analytics", rate: 350, note: "", createdAt: at }] as Faculty[];
+const pay = (id: string, classDate: string, status: FacultyPay["status"], amount = 350, kind: FacultyPay["kind"] = "taken") => ({ id, teacherId: "t1", amount, classDate, paidOn: status === "paid" ? classDate : "", status, note: "", subject: "SQL", session: "7 PM", kind, createdAt: at }) as FacultyPay;
+const facultyPays = [pay("p1", "2026-12-01", "paid"), pay("p2", "2026-12-02", "due"), pay("p3", "2026-12-03", "due"), pay("p4", "2026-11-20", "paid"), pay("p5", "2026-12-03", "due", 100, "deducted")];
+const cashBook = { openingCash: 1000, openingBank: 5000, updatedAt: "", syncedAt: "" } as CashBook;
+const entry = (id: string, date: string, flow: CashEntry["flow"], account: CashEntry["account"], category: string, amount: number) => ({ id, date, flow, account, category, amount, party: "", reference: "", mode: "UPI", description: "", createdAt: at }) as CashEntry;
+const cashEntries = [
+  entry("c1", "2026-12-02", "in", "bank", "Student Fee", 12000),
+  entry("c2", "2026-12-03", "out", "cash", "Rent", 800),
+  entry("c3", "2026-12-04", "out", "bank", "Teacher Payment", 350),
+  entry("c4", "2026-12-05", "transfer", "bank", "Transfer", 2000),
+  entry("c5", "2026-11-10", "out", "bank", "Internet", 999),
+];
+const data: AssistantData = { batches, members, marks, assignments, fees, faculty, facultyPays, cashBook, cashEntries, today: "2026-12-07" };
 const names = (q: string, table = 0) => (answerQuestion(q, data).tables?.[table]?.rows || []).map((r) => (typeof r[0] === "object" && "text" in r[0] ? r[0].text : String(r[0])));
 
 test("reads days and months", () => {
@@ -89,6 +101,30 @@ test("per-student assignment questions", () => {
   const list = answerQuestion("assignments this month in wise", data);
   assert.equal(list.title, "Assignments · December 2026");
   assert.equal(list.tables?.[0]?.rows.length, 1);
+});
+
+const tile = (q: string, label: string) => answerQuestion(q, data).tiles?.find((t) => t.label === label)?.value;
+
+test("teachers", () => {
+  // December: 3 classes × 350 = 1050, minus 100 deduction = 950 net, 350 paid → 600 due
+  assert.equal(answerQuestion("teacher payments this month", data).title, "Teacher payments · December 2026");
+  assert.equal(tile("teacher payments this month", "Classes"), "3");
+  assert.equal(tile("teacher payments this month", "Still due"), "₹600");
+  assert.equal(tile("teacher payments overall", "Classes"), "4");
+  assert.deepEqual(names("which teacher pay is due"), ["Lova Raj"]);
+  assert.equal(answerQuestion("lova raj classes this month", data).title, "Lova Raj · December 2026");
+  assert.equal(answerQuestion("how many classes did lova take", data).tables?.[0]?.rows.length, 3);
+});
+
+test("cash and bank", () => {
+  // Cash 1000 - 800 + 2000 = 2200; Bank 5000 + 12000 - 350 - 2000 - 999 = 13651
+  assert.equal(tile("cash and bank balance", "Cash in hand"), "₹2,200");
+  assert.equal(tile("what is the bank balance", "Bank"), "₹13,651");
+  assert.equal(tile("expenses this month", "Spent"), "₹1,150");
+  assert.equal(tile("money in and out this month", "Money in"), "₹12,000");
+  assert.equal(tile("money in and out this month", "Net"), "₹10,850");
+  assert.equal(tile("expenses last month", "Spent"), "₹999");
+  assert.equal(answerQuestion("rent this month", data).title, "Rent · December 2026");
 });
 
 test("fees", () => {

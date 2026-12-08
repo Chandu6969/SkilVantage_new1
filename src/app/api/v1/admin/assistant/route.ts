@@ -16,13 +16,17 @@ export async function POST(req: Request) {
   const question = body.ok && body.data && typeof body.data === "object" ? String((body.data as { question?: unknown }).question || "").slice(0, 300) : "";
   const store = getStore();
   const batches = await store.listBatches();
-  const [members, marks, assignments, fees] = await Promise.all([
+  const [members, marks, assignments, fees, faculty, facultyPays, cashBook, cashEntries] = await Promise.all([
     Promise.all(batches.map((batch) => store.listMembers(batch.id))).then((lists) => lists.flat()),
     Promise.all(batches.map((batch) => store.listAttendance(batch.id))).then((lists) => lists.flat()),
     store.listAssignments(),
     store.listFees(),
+    store.listFaculty(),
+    store.listFacultyPays(),
+    store.getCashBook(),
+    store.listCashEntries(),
   ]);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Calcutta" });
-  const answer = answerQuestion(question, { batches, members, marks, assignments, fees, today });
+  const answer = answerQuestion(question, { batches, members, marks, assignments, fees, faculty, facultyPays, cashBook, cashEntries, today });
   return json({ ok: true, answer });
 }

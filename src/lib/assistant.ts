@@ -5,7 +5,9 @@
  * keywords (absent, yesterday, not submitted, a batch or a student's name…), then works
  * the answer out exactly from the dashboard's own data. No internet calls, no cost.
  */
-import type { AttendanceMark, BatchMember, ClassAssignment, FeePayment, TrainingBatch } from "@/lib/types";
+import { settleCash } from "@/lib/cash-book";
+import { programName } from "@/lib/palette";
+import type { AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Faculty, FacultyPay, FeePayment, TrainingBatch } from "@/lib/types";
 
 export type AssistantData = {
   batches: TrainingBatch[];
@@ -13,6 +15,12 @@ export type AssistantData = {
   marks: AttendanceMark[];
   assignments: ClassAssignment[];
   fees: FeePayment[];
+  /** Teachers and their class / payment records. */
+  faculty?: Faculty[];
+  facultyPays?: FacultyPay[];
+  /** Cash & Bank book. */
+  cashBook?: CashBook;
+  cashEntries?: CashEntry[];
   /** Today as YYYY-MM-DD in India time. */
   today: string;
 };
@@ -44,6 +52,10 @@ export const SUGGESTIONS = [
   "Never submitted an assignment",
   "Fees not paid this month",
   "Fees collected this month",
+  "Teacher payments this month",
+  "Cash and bank balance",
+  "Expenses this month",
+  "Money in and out this month",
 ];
 
 /* ---------------- small helpers ---------------- */
@@ -589,6 +601,178 @@ function personDetails(member: BatchMember, data: AssistantData): Answer {
   };
 }
 
+/* ---------------- teachers ---------------- */
+
+/** Classes, gross, deductions, paid and still-due for one teacher in a month (or overall). */
+function teacherStats(data: AssistantData, teacher: Faculty, month: string | null) {
+  const own = (data.facultyPays || []).filter((p) => p.teacherId === teacher.id && (!month || p.classDate.startsWith(month)));
+  const taken = own.filter((p) => p.kind !== "deducted");
+  const gross = taken.reduce((sum, p) => sum + p.amount, 0);
+  const deduction = own.filter((p) => p.kind === "deducted").reduce((sum, p) => sum + p.amount, 0);
+  const paid = taken.filter((p) => p.status === "paid").reduce((sum, p) => sum + p.amount, 0);
+  const net = Math.max(0, gross - deduction);
+  return { classes: taken.length, gross, deduction, net, paid, due: Math.max(0, net - paid), taken };
+}
+
+function teacherPeriod(q: string, today: string): { month: string | null; label: string } {
+  if (/\boverall\b|\ball time\b|\bso far\b|\btotal\b(?! classes)/.test(q) && !/\bthis month\b/.test(q)) return { month: null, label: "Overall" };
+  const month = readMonth(q, today);
+  return { month, label: niceMonth(month) };
+}
+
+function teachersView(q: string, data: AssistantData): Answer {
+  const period = teacherPeriod(q, data.today);
+  const teachers = data.faculty || [];
+  const rows = teachers.map((t) => ({ t, s: teacherStats(data, t, period.month) }));
+  const onlyDue = /\bdue\b|\bpending\b|\bunpaid\b|\bnot paid\b|\bto pay\b|\bowe\b|\bbalance\b/.test(q);
+  const shown = (onlyDue ? rows.filter((x) => x.s.due > 0) : rows.filter((x) => x.s.classes > 0 || x.s.paid > 0 || !period.month))
+    .sort((a, b) => b.s.due - a.s.due || b.s.classes - a.s.classes || a.t.fullName.localeCompare(b.t.fullName));
+  const sum = (key: "gross" | "deduction" | "net" | "paid" | "due" | "classes") => rows.reduce((total, x) => total + x.s[key], 0);
+  return {
+    kind: "answer",
+    title: `${onlyDue ? "Teacher pay still due" : "Teacher payments"} · ${period.label}`,
+    sub: `${teachers.length} ${teachers.length === 1 ? "teacher" : "teachers"}`,
+    tiles: [
+      { label: "Classes", value: String(sum("classes")), tone: "info" },
+      { label: "Net payable", value: rupees(sum("net")) },
+      { label: "Paid", value: rupees(sum("paid")), tone: "good" },
+      { label: "Still due", value: rupees(sum("due")), tone: sum("due") ? "bad" : "good" },
+    ],
+    tables: [{
+      title: "Teachers",
+      cols: ["Teacher", "Course", "Classes", "Gross", "Deduction", "Paid", "Due"],
+      rows: shown.map(({ t, s }) => [
+        { link: `/admin/teacher/${t.id}`, text: t.fullName },
+        programName(t.course),
+        s.classes,
+        rupees(s.gross),
+        s.deduction ? rupees(s.deduction) : "—",
+        rupees(s.paid),
+        s.due ? { pill: "bad", text: rupees(s.due) } : { pill: "good", text: "Settled" },
+      ]),
+      empty: onlyDue ? "Nothing due. Every teacher is paid. 🎉" : teachers.length ? "No classes recorded for this period." : "No teachers added yet.",
+    }],
+    follow: [onlyDue ? `Teacher payments ${period.month ? "this month" : "overall"}` : `Teacher pay still due ${period.month ? "this month" : "overall"}`, period.month ? "Teacher payments overall" : "Teacher payments this month"],
+  };
+}
+
+function teacherDetails(teacher: Faculty, q: string, data: AssistantData): Answer {
+  const period = teacherPeriod(q, data.today);
+  const s = teacherStats(data, teacher, period.month);
+  const classes = [...s.taken].sort((a, b) => b.classDate.localeCompare(a.classDate));
+  return {
+    kind: "answer",
+    title: `${teacher.fullName} · ${period.label}`,
+    sub: `Teacher · ${programName(teacher.course)}${teacher.phone ? ` · ${shortPhone(teacher.phone)}` : ""}`,
+    tiles: [
+      { label: "Classes", value: String(s.classes), tone: "info" },
+      { label: "Net payable", value: rupees(s.net) },
+      { label: "Paid", value: rupees(s.paid), tone: "good" },
+      { label: "Still due", value: rupees(s.due), tone: s.due ? "bad" : "good" },
+    ],
+    tables: [{
+      title: `Class record (${classes.length})`,
+      cols: ["Date", "Subject", "Session", "Amount", "Status"],
+      rows: classes.slice(0, 40).map((p) => [niceDay(p.classDate), p.subject || programName(teacher.course), p.session || "Class", rupees(p.amount), { pill: p.status === "paid" ? "good" : "warn", text: p.status === "paid" ? "Paid" : "Due" }]),
+      empty: "No classes recorded for this period.",
+    }],
+    notes: s.deduction ? [`Deductions this period: ${rupees(s.deduction)}.`] : [],
+    follow: [period.month ? `${teacher.fullName} overall` : `${teacher.fullName} this month`, "Teacher pay still due this month"],
+  };
+}
+
+function findTeachers(q: string, data: AssistantData) {
+  const tokens = words(q).filter((w) => w.length > 2 && !STOP.has(w) && !["teacher", "teachers", "faculty", "trainer", "classes", "class", "taken", "salary", "overall", "month"].includes(w));
+  if (!tokens.length) return [];
+  return (data.faculty || []).filter((t) => {
+    const parts = words(t.fullName);
+    return tokens.some((tok) => parts.some((p) => p.startsWith(tok) || (tok.length >= 4 && p.includes(tok))));
+  });
+}
+
+/* ---------------- cash & bank ---------------- */
+
+function cashView(q: string, data: AssistantData): Answer {
+  const book = data.cashBook || { openingCash: 0, openingBank: 0, updatedAt: "", syncedAt: "" };
+  const entries = data.cashEntries || [];
+  const overall = /\boverall\b|\ball time\b|\bso far\b/.test(q);
+  const month = overall ? null : readMonth(q, data.today);
+  const label = month ? niceMonth(month) : "Overall";
+  const now = settleCash(book, entries, { month: "", account: "all", flow: "all", query: "" });
+  const inPeriod = entries.filter((e) => !month || e.date.startsWith(month));
+  const money = inPeriod.filter((e) => e.flow === "in");
+  const spent = inPeriod.filter((e) => e.flow === "out");
+  const total = (list: CashEntry[]) => list.reduce((sum, e) => sum + e.amount, 0);
+  const balanceOnly = /\bbalance\b|\bhow much (money|cash) (do )?(i|we) have\b|\bin (the )?bank\b|\bin hand\b|\bcash in hand\b/.test(q) && !/\bexpense|\bspent\b|\bincome\b|\binflow\b|\boutflow\b/.test(q);
+  const wantOut = /\bexpense|\bspent\b|\bspend|\boutflow\b|\bmoney out\b|\bpaid out\b|\bcosts?\b/.test(q) && !/\bincome\b|\binflow\b|\bmoney in\b|\band out\b|\bin and\b/.test(q);
+  const wantIn = /\bincome\b|\binflow\b|\bmoney in\b|\breceived\b|\bearn/.test(q) && !/\bexpense|\boutflow\b|\bmoney out\b|\band out\b|\bin and\b/.test(q);
+  const category = [...new Set(entries.map((e) => e.category))].find((c) => c && q.includes(c.toLowerCase()));
+
+  const tiles: Answer["tiles"] = [
+    { label: "Cash in hand", value: rupees(now.cash), tone: now.cash < 0 ? "bad" : "info" },
+    { label: "Bank", value: rupees(now.bank), tone: now.bank < 0 ? "bad" : "info" },
+    { label: "Total", value: rupees(now.total), tone: now.total < 0 ? "bad" : "good" },
+  ];
+  if (balanceOnly) {
+    return {
+      kind: "answer",
+      title: "Cash & bank balance",
+      sub: `As of ${niceDay(data.today)} · after every entry in the book`,
+      tiles,
+      tables: [{
+        title: "Latest entries",
+        cols: ["Date", "Type", "Account", "Category", "Amount"],
+        rows: [...entries].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 8).map(entryRow),
+        empty: "No entries in the cash book yet.",
+      }],
+      follow: ["Money in and out this month", "Expenses this month"],
+    };
+  }
+
+  const list = category ? inPeriod.filter((e) => e.category === category) : wantOut ? spent : wantIn ? money : inPeriod;
+  const byCategory = new Map<string, { in: number; out: number }>();
+  for (const e of inPeriod.filter((x) => x.flow !== "transfer")) {
+    const row = byCategory.get(e.category || "Other") || { in: 0, out: 0 };
+    row[e.flow === "in" ? "in" : "out"] += e.amount;
+    byCategory.set(e.category || "Other", row);
+  }
+  const categoryRows = [...byCategory.entries()]
+    .filter(([, v]) => (wantOut ? v.out : wantIn ? v.in : v.in + v.out) > 0)
+    .sort((a, b) => (wantOut ? b[1].out - a[1].out : wantIn ? b[1].in - a[1].in : b[1].in + b[1].out - (a[1].in + a[1].out)))
+    .map(([name, v]): Cell[] => wantOut ? [name, rupees(v.out)] : wantIn ? [name, rupees(v.in)] : [name, v.in ? rupees(v.in) : "—", v.out ? rupees(v.out) : "—"]);
+  const title = category ? `${category} · ${label}` : wantOut ? `Expenses · ${label}` : wantIn ? `Money in · ${label}` : `Money in & out · ${label}`;
+  return {
+    kind: "answer",
+    title,
+    sub: "Cash & Bank book",
+    tiles: category
+      ? [{ label: "Entries", value: String(list.length), tone: "info" }, { label: "In", value: rupees(total(list.filter((e) => e.flow === "in"))), tone: "good" }, { label: "Out", value: rupees(total(list.filter((e) => e.flow === "out"))), tone: "bad" }]
+      : wantOut
+        ? [{ label: "Spent", value: rupees(total(spent)), tone: "bad" }, { label: "Entries", value: String(spent.length) }, tiles[2]!]
+        : wantIn
+          ? [{ label: "Received", value: rupees(total(money)), tone: "good" }, { label: "Entries", value: String(money.length) }, tiles[2]!]
+          : [{ label: "Money in", value: rupees(total(money)), tone: "good" }, { label: "Money out", value: rupees(total(spent)), tone: "bad" }, { label: "Net", value: rupees(total(money) - total(spent)), tone: total(money) >= total(spent) ? "good" : "bad" }, tiles[2]!],
+    tables: [
+      ...(category ? [] : [{ title: "By category", cols: wantOut || wantIn ? ["Category", "Amount"] : ["Category", "In", "Out"], rows: categoryRows, empty: "No entries in this period." } satisfies AnswerTable]),
+      {
+        title: `Entries (${list.length})`,
+        cols: ["Date", "Type", "Account", "Category", "Amount"],
+        rows: [...list].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 40).map(entryRow),
+        empty: "No entries in this period.",
+      },
+    ],
+    notes: list.length > 40 ? ["Showing the latest 40 entries. Open Cash & Bank for the full list."] : [],
+    follow: [wantOut ? `Money in ${month ? "this month" : "overall"}` : `Expenses ${month ? "this month" : "overall"}`, "Cash and bank balance"],
+  };
+}
+
+function entryRow(e: CashEntry): Cell[] {
+  const type: Pill = e.flow === "in" ? { pill: "good", text: "In" } : e.flow === "out" ? { pill: "bad", text: "Out" } : { pill: "info", text: "Transfer" };
+  const account = e.flow === "transfer" ? `${e.account === "cash" ? "Cash → Bank" : "Bank → Cash"}` : e.account === "cash" ? "Cash" : "Bank";
+  const what = [e.category, e.party || e.description].filter(Boolean).join(" · ");
+  return [niceDay(e.date), type, account, what || "—", rupees(e.amount)];
+}
+
 function help(data: AssistantData, extra?: string): Answer {
   return {
     kind: "help",
@@ -614,6 +798,17 @@ export function answerQuestion(question: string, data: AssistantData): Answer {
     return help(data, `I couldn't find a learner named “${detail[1]}”.`);
   }
 
+  // Teachers: "teacher payments", "teacher pay due", or a teacher's name.
+  const teacherWords = /\bteachers?\b|\bfaculty\b|\btrainers?\b|\btutors?\b|\bsalary\b|\bclasses taken\b/.test(q);
+  const teachersNamed = findTeachers(q, data);
+  if (teacherWords || (teachersNamed.length === 1 && !findPeople(q, data).people.length)) {
+    if (teachersNamed.length === 1) return teacherDetails(teachersNamed[0]!, q, data);
+    return teachersView(q, data);
+  }
+  // Cash & Bank: balances, expenses, money in and out, a category.
+  if (/\bcash\b|\bbank\b|\bbalance\b|\bexpense|\bspent\b|\bspend|\bincome\b|\binflow\b|\boutflow\b|\bmoney (in|out)\b|\bprofit\b|\bloss\b|\btransfer|\brent\b|\binternet\b|\bin hand\b/.test(q) && !/\bfees?\b|\bstudents?\b/.test(q)) {
+    return cashView(q, data);
+  }
   if (/\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bcollect/.test(q) || (/\bdues?\b/.test(q) && !/assignment|submit|homework/.test(q))) return feesView(q, data);
   if (/assignment|submit|homework|\btask\b|\bpending\b/.test(q)) {
     if (/\bmost\b|\btop\b|\bhighest\b/.test(q)) return mostPending(q, data);
