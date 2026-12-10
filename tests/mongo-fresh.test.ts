@@ -131,7 +131,7 @@ test("bulk marks add new rows and update existing ones without duplicating", asy
   }
   const store = new Probe();
   store.reload();
-  const row = (id: string, memberId: string, status: "pending" | "submitted" | "reviewed") => ({ id, batchId: "SASI", memberId, title: "SQL DAY 2", dueOn: "2026-09-15", status, createdAt: "2026-12-02T00:00:00.000Z" });
+  const row = (id: string, memberId: string, status: "pending" | "submitted" | "late") => ({ id, batchId: "SASI", memberId, title: "SQL DAY 2", dueOn: "2026-09-15", status, createdAt: "2026-12-02T00:00:00.000Z" });
   assert.deepEqual(await store.upsertAssignments([row("NEW1", "M1", "submitted"), row("NEW2", "M2", "pending")]), { added: 1, updated: 1 });
   const rows = await store.listAssignments("SASI");
   assert.deepEqual(rows.map((item) => [item.id, item.memberId, item.status]).sort(), [["A1", "M1", "submitted"], ["NEW2", "M2", "pending"]]);

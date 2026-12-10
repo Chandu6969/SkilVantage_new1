@@ -11,7 +11,7 @@ const tones: Record<ReportTone, { band: string; soft: string; ink: string }> = {
 
 function statusClass(value: string) {
   const key = value.trim().toLowerCase();
-  if (key === "p" || key.startsWith("present") || key === "paid" || key === "reviewed" || key === "taken" || key === "active") return "text-[#047857]";
+  if (key === "p" || key.startsWith("present") || key === "paid" || key === "submitted" || key === "taken" || key === "active") return "text-[#047857]";
   if (key === "a" || key.startsWith("absent")) return "text-[#be123c]";
   if (key === "lj" || key.startsWith("late")) return "text-[#7e22ce]";
   if (key === "l" || key.startsWith("leave") || key === "pending" || key === "due") return "text-[#b45309]";

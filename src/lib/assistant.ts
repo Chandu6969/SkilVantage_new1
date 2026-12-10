@@ -353,14 +353,15 @@ function assignmentStatus(q: string, data: AssistantData): Answer {
     chosen = latest ? pool.filter((a) => a.dueOn === latest) : [];
     what = latest ? `Latest · due ${niceDay(latest)}` : "Latest assignment";
   }
-  const done = (a: ClassAssignment) => a.status === "submitted" || a.status === "reviewed";
-  const wantDone = /\b(who|which)\b.*\bsubmitted\b/.test(q) && !/\bnot\b|\bhaven'?t\b|\bhasn'?t\b|\bdidn'?t\b|\bpending\b/.test(q);
-  const pick = chosen.filter((a) => (wantDone ? done(a) : !done(a)));
+  const done = (a: ClassAssignment) => a.status === "submitted" || a.status === "late";
+  const wantLate = /\blate\b/.test(q);
+  const wantDone = wantLate || (/\b(who|which)\b.*\bsubmitted\b/.test(q) && !/\bnot\b|\bhaven'?t\b|\bhasn'?t\b|\bdidn'?t\b|\bpending\b/.test(q));
+  const pick = chosen.filter((a) => (wantLate ? a.status === "late" : wantDone ? done(a) : !done(a)));
   const member = (id: string) => data.members.find((m) => m.id === id);
   const submitted = chosen.filter(done).length;
   return {
     kind: "answer",
-    title: wantDone ? "Submitted" : "Not submitted yet",
+    title: wantLate ? "Late submissions" : wantDone ? "Submitted" : "Not submitted yet",
     sub: `${what}${scope.label !== "All batches" ? ` · ${scope.label}` : ""}`,
     tiles: [
       { label: "Given to", value: String(chosen.length) },
@@ -369,14 +370,14 @@ function assignmentStatus(q: string, data: AssistantData): Answer {
       { label: "Handed in", value: chosen.length ? `${Math.round((submitted / chosen.length) * 100)}%` : "—", tone: "info" },
     ],
     tables: [{
-      title: `${wantDone ? "Submitted" : "Pending"} (${pick.length})`,
+      title: `${wantLate ? "Late submission" : wantDone ? "Submitted" : "Pending"} (${pick.length})`,
       cols: ["Name", "Batch", "Assignment", "Due", "Status"],
       rows: pick
         .map((a) => ({ a, m: member(a.memberId) }))
         .filter((x): x is { a: ClassAssignment; m: BatchMember } => !!x.m)
         .sort((x, y) => x.m.fullName.localeCompare(y.m.fullName) || x.a.title.localeCompare(y.a.title))
-        .map(({ a, m }) => [personLink(m), batchName(data, a.batchId), a.title, niceDay(a.dueOn), { pill: a.status === "reviewed" ? "good" : a.status === "submitted" ? "info" : "warn", text: a.status }]),
-      empty: chosen.length === 0 ? "No assignment found for that. Try the assignment name or a date." : wantDone ? "No one has submitted yet." : "Everyone has submitted. 🎉",
+        .map(({ a, m }) => [personLink(m), batchName(data, a.batchId), a.title, niceDay(a.dueOn), { pill: a.status === "late" ? "warn" : a.status === "submitted" ? "good" : "bad", text: a.status === "late" ? "Late submission" : a.status === "submitted" ? "Submitted" : "Pending" }]),
+      empty: chosen.length === 0 ? "No assignment found for that. Try the assignment name or a date." : wantLate ? "No late submissions." : wantDone ? "No one has submitted yet." : "Everyone has submitted. 🎉",
     }],
     follow: wantDone ? ["Who has not submitted the latest assignment?", "Most pending assignments"] : ["Who submitted the latest assignment?", "Most pending assignments"],
   };
@@ -385,9 +386,9 @@ function assignmentStatus(q: string, data: AssistantData): Answer {
 /** Assignments given in a period (due on or before today), per learner. */
 function workStats(data: AssistantData, member: BatchMember, month: string | null) {
   const own = data.assignments.filter((a) => a.memberId === member.id && a.dueOn <= data.today && (!month || a.dueOn.startsWith(month)));
-  const done = own.filter((a) => a.status === "submitted" || a.status === "reviewed").length;
-  const reviewed = own.filter((a) => a.status === "reviewed").length;
-  return { total: own.length, done, reviewed, pending: own.length - done, rate: own.length ? Math.round((done / own.length) * 100) : null };
+  const done = own.filter((a) => a.status === "submitted" || a.status === "late").length;
+  const late = own.filter((a) => a.status === "late").length;
+  return { total: own.length, done, late, pending: own.length - done, rate: own.length ? Math.round((done / own.length) * 100) : null };
 }
 
 /** For assignments, "overall" is the default; say "this month" / a month name to narrow it. */
@@ -463,7 +464,7 @@ function assignmentRate(q: string, data: AssistantData): Answer {
       ]),
       empty,
     }],
-    notes: ["Counts assignments due on or before today. Submitted and reviewed both count as handed in."],
+    notes: ["Counts assignments due on or before today. Submitted and late submission both count as handed in."],
     follow: [
       `${never ? "Never submitted an assignment" : perfect ? "Submitted all assignments" : title}${scopeWord} ${other}`,
       perfect ? `Assignment submission below 50%${scopeWord}` : `Submitted all assignments${scopeWord}`,
@@ -502,6 +503,21 @@ function assignmentList(q: string, data: AssistantData): Answer {
     ],
     tables: [{ title: "Each assignment", cols: ["Due", "Assignment", "Batch", "Done", "Rate"], rows, empty: "No assignments in this period." }],
     follow: ["Who has not submitted the latest assignment?", "Submitted all assignments"],
+  };
+}
+
+function mostLate(q: string, data: AssistantData): Answer {
+  const scope = readScope(q, data);
+  const rows = roster(data, scope.batches)
+    .map((m) => ({ m, s: workStats(data, m, null) }))
+    .filter((x) => x.s.late > 0)
+    .sort((a, b) => b.s.late - a.s.late || a.m.fullName.localeCompare(b.m.fullName));
+  return {
+    kind: "answer",
+    title: "Most late submissions",
+    sub: scope.label,
+    tables: [{ title: "Learners", cols: ["Name", "Batch", "Late", "Handed in", "Given"], rows: rows.map(({ m, s }) => [personLink(m), batchName(data, m.batchId), s.late, s.done, s.total]), empty: "No late submissions. 🎉" }],
+    follow: ["Who submitted the latest assignment late?", "Most pending assignments"],
   };
 }
 
@@ -790,7 +806,7 @@ export function answerQuestion(question: string, data: AssistantData): Answer {
   // "details of divya", "tell me about ravi", or just a name.
   const detail = q.match(/^(?:show |give |get )?(?:me )?(?:the )?(?:full )?(?:details?|info(?:rmation)?|profile|report|record|status)\s*(?:of|for|about|on)?\s+(.+)$/)
     || q.match(/^(?:tell me about|who is|about)\s+(.+)$/);
-  const TOPIC = /\babsent\b|\bpresent\b|attend|\bleave\b|\bnot marked\b|\bunmarked\b|\blate\b|assignment|submit|homework|\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bdues?\b/;
+  const TOPIC = /\babsent\b|\bpresent\b|attend|\bleave\b|\bnot marked\b|\bunmarked\b|\blate\b|assignment|submit|submission|homework|\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bdues?\b/;
   if (detail && !(q.startsWith("who is") && TOPIC.test(detail[1]!))) {
     const { people } = findPeople(detail[1]!, data);
     if (people.length === 1) return personDetails(people[0]!, data);
@@ -809,8 +825,10 @@ export function answerQuestion(question: string, data: AssistantData): Answer {
   if (/\bcash\b|\bbank\b|\bbalance\b|\bexpense|\bspent\b|\bspend|\bincome\b|\binflow\b|\boutflow\b|\bmoney (in|out)\b|\bprofit\b|\bloss\b|\btransfer|\brent\b|\binternet\b|\bin hand\b/.test(q) && !/\bfees?\b|\bstudents?\b/.test(q)) {
     return cashView(q, data);
   }
-  if (/\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bcollect/.test(q) || (/\bdues?\b/.test(q) && !/assignment|submit|homework/.test(q))) return feesView(q, data);
-  if (/assignment|submit|homework|\btask\b|\bpending\b/.test(q)) {
+  if (/\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bcollect/.test(q) || (/\bdues?\b/.test(q) && !/assignment|submit|submission|homework/.test(q))) return feesView(q, data);
+  if (/assignment|submit|submission|homework|\btask\b|\bpending\b/.test(q)) {
+    // "who submitted late" / "late submissions" for one assignment (latest, named or by date); "most late" across all.
+    if (/\blate\b/.test(q) && /\bmost\b|\btop\b|\bhighest\b|\bmany\b/.test(q)) return mostLate(q, data);
     if (/\bmost\b|\btop\b|\bhighest\b/.test(q)) return mostPending(q, data);
     const titled = data.assignments.some((a) => q.includes(a.title.toLowerCase()));
     if (!titled && (/%|\bpercent\b|\ball (the |their )?assignments\b|\bevery assignment\b|\bcompleted all\b|\bnever\b|\bnone\b|\bzero\b|\bany assignment|\bbelow\b|\babove\b|\bat least\b|\bless than\b|\bno pending\b|\bnothing pending\b/.test(q) || (/\bpending\b/.test(q) && /\d/.test(q)) || (/\bmore than\b/.test(q) && !/\btimes\b/.test(q)))) {

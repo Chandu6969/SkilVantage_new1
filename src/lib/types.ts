@@ -63,7 +63,8 @@ export interface RemovedLearner {
 export type AttendanceStatus = "present" | "absent";
 export type ClassDayStatus = AttendanceStatus | "leave" | "holiday" | "late" | "cancelled" | "noclass";
 export type FeeKind = "cash" | "bank" | "upi";
-export type AssignmentProgress = "pending" | "submitted" | "reviewed";
+/** "late" = handed in after the due date; it still counts as handed in. */
+export type AssignmentProgress = "pending" | "submitted" | "late";
 
 export interface AttendanceMark {
   id: string;

@@ -27,7 +27,7 @@ test("the student profile adds up fees, attendance, and assignments by month", (
     marks: [mark("2026-09-04", "present"), mark("2026-09-05", "late"), mark("2026-09-06", "holiday"), mark("2026-10-07", "absent"), mark("2026-10-08", "leave")],
     fees: [fee("F1", "2026-09-10", 1249), fee("F2", "2026-10-07", 1249)],
     cash,
-    assignments: [work("W1", "2026-09-12", "reviewed"), work("W2", "2026-09-19", "submitted"), work("W3", "2026-10-02", "pending")],
+    assignments: [work("W1", "2026-09-12", "late"), work("W2", "2026-09-19", "submitted"), work("W3", "2026-10-02", "pending")],
     registrations: [registration],
     today: "2026-12-02",
   });
@@ -55,7 +55,7 @@ test("the student profile adds up fees, attendance, and assignments by month", (
   assert.deepEqual(profile.attendance.rows[0], { month: "2026-09", classDays: 2, present: 2, absent: 0, leave: 0 });
 
   assert.deepEqual([profile.assignments.total, profile.assignments.submitted, profile.assignments.notSubmitted, profile.assignments.percent], [3, 2, 1, 67]);
-  assert.deepEqual(profile.assignments.rows[1], { month: "2026-10", total: 1, submitted: 0, reviewed: 0, notSubmitted: 1 });
+  assert.deepEqual(profile.assignments.rows[1], { month: "2026-10", total: 1, submitted: 0, late: 0, notSubmitted: 1 });
 });
 
 test("course length comes from the branch's program", () => {

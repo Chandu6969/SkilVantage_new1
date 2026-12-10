@@ -28,7 +28,8 @@ function dayTitle(iso: string) {
   return new Date(Date.UTC(year, month - 1, date)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-const tones: Record<AssignmentProgress, string> = { pending: "#f97316", submitted: "#3b82f6", reviewed: "#10b981" };
+const tones: Record<AssignmentProgress, string> = { pending: "#f97316", submitted: "#3b82f6", late: "#8b5cf6" };
+const statusLabel: Record<AssignmentProgress, string> = { pending: "Pending", submitted: "Submitted", late: "Late submission" };
 
 export function AssignmentBoard({ batches, members, items, initialStudent = "" }: { batches: TrainingBatch[]; members: BatchMember[]; items: ClassAssignment[]; initialStudent?: string }) {
   const router = useRouter();
@@ -50,7 +51,7 @@ export function AssignmentBoard({ batches, members, items, initialStudent = "" }
     return {
       pending: rows.filter((item) => item.status === "pending").length,
       submitted: rows.filter((item) => item.status === "submitted").length,
-      reviewed: rows.filter((item) => item.status === "reviewed").length,
+      late: rows.filter((item) => item.status === "late").length,
     };
   }
 
@@ -102,16 +103,16 @@ export function AssignmentBoard({ batches, members, items, initialStudent = "" }
             const slices: Slice[] = [
               { label: "Pending", value: count.pending, color: tones.pending },
               { label: "Submitted", value: count.submitted, color: tones.submitted },
-              { label: "Reviewed", value: count.reviewed, color: tones.reviewed },
+              { label: "Late submission", value: count.late, color: tones.late },
             ];
             return (
               <article key={key} className="overflow-hidden rounded-3xl" style={{ background: theme.wash, color: theme.from }}>
                 <div className="px-4 py-4 text-white" style={{ background: theme.band }}>
                   <p className="text-xs font-semibold tracking-[0.16em] uppercase">{theme.title}</p>
-                  <h2 className="mt-1 text-2xl font-semibold">{people} people · {count.pending + count.submitted + count.reviewed} assignments</h2>
+                  <h2 className="mt-1 text-2xl font-semibold">{people} people · {count.pending + count.submitted + count.late} assignments</h2>
                 </div>
                 <div className="p-4">
-                  <StageBar slices={slices} done={count.submitted + count.reviewed} doneLabel="handed in" />
+                  <StageBar slices={slices} done={count.submitted + count.late} doneLabel="handed in" />
                 </div>
                 <div className="px-4 pb-4">
                   <button type="button" onClick={() => setFocus(key)} className="h-11 rounded-xl px-4 text-sm font-medium text-white" style={{ background: theme.from }}>
@@ -196,13 +197,13 @@ function AssignmentDesk({
   // Name search narrows the list below; the counts above stay for the whole batch.
   const shown = span === "student" || words.length === 0 ? rows : rows.filter((item) => matches(item.memberId));
   const pickable = span === "student" && words.length ? roster.filter((member) => matches(member.id)) : roster;
-  const doneCount = rows.filter((item) => item.status === "submitted" || item.status === "reviewed").length;
+  const doneCount = rows.filter((item) => item.status === "submitted" || item.status === "late").length;
   const completion = rows.length ? Math.round((doneCount / rows.length) * 100) : 0;
   const dayTitles = [...rows.reduce((map, item) => map.set(item.title, (map.get(item.title) || 0) + 1), new Map<string, number>())];
 
   async function clearDay(title?: string) {
     const what = title ? `"${title}"` : `all ${dayTitles.length} assignments`;
-    if (!window.confirm(`Remove ${what} due ${dayTitle(focusDay)} for every learner in this batch? Their pending, submitted, and reviewed marks go too.`)) return;
+    if (!window.confirm(`Remove ${what} due ${dayTitle(focusDay)} for every learner in this batch? Their pending, submitted, and late submission marks go too.`)) return;
     setClearing(title ?? "*");
     setClearError("");
     const response = await fetch("/api/v1/admin/assignments", {
@@ -231,7 +232,7 @@ function AssignmentDesk({
   const slices: Slice[] = [
     { label: "Pending", value: rows.filter((item) => item.status === "pending").length, color: tones.pending },
     { label: "Submitted", value: rows.filter((item) => item.status === "submitted").length, color: tones.submitted },
-    { label: "Reviewed", value: rows.filter((item) => item.status === "reviewed").length, color: tones.reviewed },
+    { label: "Late submission", value: rows.filter((item) => item.status === "late").length, color: tones.late },
   ];
   return (
     <section className="overflow-hidden rounded-3xl" style={{ background: theme.wash, color: theme.from }}>
@@ -395,10 +396,10 @@ function AssignmentDesk({
                   )}
                   <span className="text-sm">{span === "monthly" ? `${item.title} · ${dayTitle(item.dueOn)}` : item.title}</span>
                   <span className="flex flex-wrap gap-1">
-                    {(["pending", "submitted", "reviewed"] as const).map((status) => {
-                      const current = item.status === "submitted" || item.status === "reviewed" ? item.status : "pending";
+                    {(["pending", "submitted", "late"] as const).map((status) => {
+                      const current = item.status === "submitted" || item.status === "late" ? item.status : "pending";
                       return (
-                      <button key={status} type="button" disabled={pending !== ""} aria-pressed={current === status} onClick={() => onStatus(item.id, status)} className="rounded-full px-2.5 py-1 text-xs font-medium capitalize" style={{ background: current === status ? tones[status] : "transparent", color: current === status ? "white" : "#14211c", boxShadow: current === status ? "none" : "inset 0 0 0 1px rgb(20 33 28 / 0.18)" }}>{status}</button>
+                      <button key={status} type="button" disabled={pending !== ""} aria-pressed={current === status} onClick={() => onStatus(item.id, status)} className="rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap" style={{ background: current === status ? tones[status] : "transparent", color: current === status ? "white" : "#14211c", boxShadow: current === status ? "none" : "inset 0 0 0 1px rgb(20 33 28 / 0.18)" }}>{statusLabel[status]}</button>
                       );
                     })}
                   </span>

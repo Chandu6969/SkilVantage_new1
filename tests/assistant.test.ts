@@ -19,7 +19,7 @@ const marks = [
 const work = (memberId: string, title: string, dueOn: string, status: ClassAssignment["status"]) => ({ id: `${memberId}${title}`, batchId: members.find((m) => m.id === memberId)!.batchId, memberId, title, dueOn, status, createdAt: at }) as ClassAssignment;
 const assignments = [
   work("a", "SQL practice set", "2026-12-06", "submitted"), work("b", "SQL practice set", "2026-12-06", "pending"),
-  work("c", "Python loops", "2026-12-05", "pending"), work("d", "Python loops", "2026-12-05", "reviewed"),
+  work("c", "Python loops", "2026-12-05", "pending"), work("d", "Python loops", "2026-12-05", "late"),
   work("b", "Excel basics", "2026-12-01", "pending"),
 ];
 const fees = [{ id: "f1", batchId: "S", memberId: "a", amount: 12000, kind: "upi", paidOn: "2026-12-03", note: "", createdAt: at }] as FeePayment[];
@@ -97,6 +97,9 @@ test("per-student assignment questions", () => {
   // the "latest assignment" and named questions still work
   assert.deepEqual(names("who has not submitted the latest assignment"), ["Ravi Kumar"]);
   assert.deepEqual(names("who has not submitted assignment due 5 dec"), ["Sai Divya"]);
+  // late submissions
+  assert.deepEqual(names("who submitted python loops late"), ["Anil T"]);
+  assert.deepEqual(names("most late submissions"), ["Anil T"]);
   // a list of assignments
   const list = answerQuestion("assignments this month in wise", data);
   assert.equal(list.title, "Assignments · December 2026");

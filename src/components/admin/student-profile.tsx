@@ -153,10 +153,10 @@ export function StudentProfileSheet({
           </div>
           <div className="mt-3">
             <Table
-              head={["Month", "Assignments", "Submitted", "Reviewed", "Not submitted", "Completion %"]}
+              head={["Month", "Assignments", "Submitted", "Late submission", "Not submitted", "Completion %"]}
               align={["left", "right", "right", "right", "right", "right"]}
               rows={work.rows.map((row) => row.total
-                ? [monthLabel(row.month), row.total, row.submitted, row.reviewed, row.notSubmitted, percent(row.submitted, row.total)]
+                ? [monthLabel(row.month), row.total, row.submitted, row.late, row.notSubmitted, percent(row.submitted + row.late, row.total)]
                 : [monthLabel(row.month), <Dash key="a" />, <Dash key="b" />, <Dash key="c" />, <Dash key="d" />, <Dash key="e" />])}
             />
           </div>

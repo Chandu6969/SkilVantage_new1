@@ -5,7 +5,7 @@ import type { AttendanceMark, BatchMember, CashEntry, ClassAssignment, FeePaymen
 
 export type PaymentRow = { month: string; paid: boolean; amount: number; method: string; paidOn: string };
 export type AttendanceRow = { month: string; classDays: number; present: number; absent: number; leave: number };
-export type AssignmentRow = { month: string; total: number; submitted: number; reviewed: number; notSubmitted: number };
+export type AssignmentRow = { month: string; total: number; submitted: number; late: number; notSubmitted: number };
 
 export type StudentProfile = {
   academicYear: string;
@@ -104,7 +104,7 @@ export function buildStudentProfile(input: {
   const absent = rated.filter((mark) => mark.status === "absent").length;
   const leave = rated.filter((mark) => mark.status === "leave").length;
 
-  const done = (item: ClassAssignment) => item.status === "submitted" || item.status === "reviewed";
+  const done = (item: ClassAssignment) => item.status === "submitted" || item.status === "late";
   const submitted = assignments.filter(done).length;
 
   const stamps = [member.createdAt, ...fees.map((fee) => fee.createdAt), ...marks.map((mark) => mark.createdAt), ...assignments.map((item) => item.createdAt)];
@@ -151,8 +151,9 @@ export function buildStudentProfile(input: {
         return {
           month,
           total: rows.length,
-          submitted: rows.filter(done).length,
-          reviewed: rows.filter((item) => item.status === "reviewed").length,
+          // On time and late are separate columns; both count as handed in.
+          submitted: rows.filter((item) => item.status === "submitted").length,
+          late: rows.filter((item) => item.status === "late").length,
           notSubmitted: rows.filter((item) => !done(item)).length,
         };
       }),

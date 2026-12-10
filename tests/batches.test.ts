@@ -76,8 +76,8 @@ test("student batches start with SASI and WISE and keep an added person", async 
     status: "pending",
     createdAt: new Date().toISOString(),
   });
-  const updated = await store.updateAssignment("SVG-TEST01", "reviewed");
-  assert.equal(updated?.status, "reviewed");
+  const updated = await store.updateAssignment("SVG-TEST01", "late");
+  assert.equal(updated?.status, "late");
   await store.addMember({
     id: "SVM-TEST02",
     batchId: batches[0]!.id,
@@ -95,7 +95,7 @@ test("student batches start with SASI and WISE and keep an added person", async 
   assert.equal(copied[0]?.status, "pending");
   await store.syncAssignments(batches[0]!.id);
   assert.equal((await store.listAssignments(batches[0]!.id)).filter((item) => item.memberId === "SVM-TEST02").length, 1);
-  assert.equal((await store.listAssignments(batches[0]!.id)).find((item) => item.id === "SVG-TEST01")?.status, "reviewed");
+  assert.equal((await store.listAssignments(batches[0]!.id)).find((item) => item.id === "SVG-TEST01")?.status, "late");
   await store.addTeacherNote({
     id: "SVT-TEST01",
     batchId: batches[0]!.id,

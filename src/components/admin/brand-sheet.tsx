@@ -147,7 +147,7 @@ export function BrandFrame({
 const marks: Record<string, { color: string; bg: string }> = {
   p: { color: "#17663d", bg: "#e6f6ec" },
   present: { color: "#17663d", bg: "#e6f6ec" },
-  reviewed: { color: "#17663d", bg: "#e6f6ec" },
+  "late submission": { color: "#5b21b6", bg: "#f1ebfe" },
   a: { color: "#b4232f", bg: "#fdecee" },
   absent: { color: "#b4232f", bg: "#fdecee" },
   l: { color: "#9a5b07", bg: "#fdf3e1" },

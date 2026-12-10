@@ -235,8 +235,9 @@ export async function postAssignmentMarks(req: Request) {
     const memberId = String(row.memberId || "");
     const title = String(row.title || "").trim().slice(0, 120);
     const dueOn = day(row.dueOn);
-    const status = row.status;
-    if (!members.has(memberId) || !title || !dueOn || (status !== "pending" && status !== "submitted" && status !== "reviewed")) {
+    // "reviewed" was the old name for the third mark; read it as late submission.
+    const status = row.status === "reviewed" ? "late" : row.status;
+    if (!members.has(memberId) || !title || !dueOn || (status !== "pending" && status !== "submitted" && status !== "late")) {
       rejected.push(index);
       return;
     }
@@ -268,9 +269,10 @@ export async function patchAssignment(req: Request, ctx: { params: Promise<{ id:
   const { id } = await ctx.params;
   const body = await readJson(req);
   if (!body.ok || !body.data || typeof body.data !== "object") return json({ ok: false, error: "Check the update." }, 400);
-  const status = (body.data as { status?: unknown }).status;
-  if (status !== "pending" && status !== "submitted" && status !== "reviewed") {
-    return json({ ok: false, error: "Choose pending, submitted, or reviewed." }, 400);
+  const raw = (body.data as { status?: unknown }).status;
+  const status = raw === "reviewed" ? "late" : raw;
+  if (status !== "pending" && status !== "submitted" && status !== "late") {
+    return json({ ok: false, error: "Choose pending, submitted, or late submission." }, 400);
   }
   const item = await getStore().updateAssignment(id, status as AssignmentProgress);
   if (!item) return json({ ok: false, error: "Assignment not found." }, 404);

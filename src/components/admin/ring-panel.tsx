@@ -120,7 +120,7 @@ export function RingPanel({
 }
 
 /**
- * Progress of work through stages (e.g. pending → submitted → reviewed):
+ * Progress of work through stages (e.g. pending → submitted → late submission):
  * a headline rate, one segmented bar that fills left to right, and the counts.
  */
 export function StageBar({

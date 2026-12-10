@@ -47,7 +47,7 @@ export function PersonBoard({
   const todayMark = marks.find((mark) => mark.date === today)?.status;
   const collected = fees.reduce((sum, fee) => sum + fee.amount, 0);
   const lastFee = [...fees].sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0];
-  const handedIn = assignments.filter((item) => item.status === "submitted" || item.status === "reviewed").length;
+  const handedIn = assignments.filter((item) => item.status === "submitted" || item.status === "late").length;
   const handedRate = assignments.length ? Math.round((handedIn / assignments.length) * 100) : null;
 
   async function savePerson(event: React.FormEvent) {

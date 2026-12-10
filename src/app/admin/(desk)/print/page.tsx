@@ -389,9 +389,9 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       .filter((item) => item.memberId === learner.id)
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title));
     const submitted = items.filter((item) => item.status === "submitted").length;
-    const reviewed = items.filter((item) => item.status === "reviewed").length;
-    const pending = items.length - submitted - reviewed;
-    const completion = items.length ? `${Math.round(((submitted + reviewed) / items.length) * 100)}%` : "0%";
+    const late = items.filter((item) => item.status === "late").length;
+    const pending = items.length - submitted - late;
+    const completion = items.length ? `${Math.round(((submitted + late) / items.length) * 100)}%` : "0%";
     const report: ReportDocument = {
       tone,
       kicker: "STUDENT ASSIGNMENT HISTORY",
@@ -401,7 +401,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       stats: [
         { label: "Total assignments", value: String(items.length) },
         { label: "Submitted", value: String(submitted) },
-        { label: "Reviewed", value: String(reviewed) },
+        { label: "Late submission", value: String(late) },
         { label: "Pending", value: String(pending) },
         { label: "Completion", value: completion },
       ],
@@ -429,7 +429,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
       .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title));
     const pending = items.filter((item) => item.status === "pending").length;
     const submitted = items.filter((item) => item.status === "submitted").length;
-    const reviewed = items.filter((item) => item.status === "reviewed").length;
+    const late = items.filter((item) => item.status === "late").length;
     const period = monthly ? monthTitle(monthKey) : dayStamp(date);
     const report: ReportDocument = {
       tone,
@@ -441,7 +441,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         { label: "Work", value: String(items.length) },
         { label: "Pending", value: String(pending) },
         { label: "Submitted", value: String(submitted) },
-        { label: "Reviewed", value: String(reviewed) },
+        { label: "Late submission", value: String(late) },
       ],
       columns: ["S.No", audience === "Students" ? "Student Name" : "Professional", "Work", "Due", "Status"],
       rows: items.map((item, index) => [
