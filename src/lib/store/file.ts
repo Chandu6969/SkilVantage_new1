@@ -355,6 +355,8 @@ export class FileStore implements LeadStore {
       const member = body.learners.find((item) => item.id === id);
       if (!member) return null;
       body.learners = body.learners.filter((item) => item.id !== id);
+      // Their assignment rows would otherwise stay behind as nameless "Learner" rows.
+      body.assignments = body.assignments.filter((item) => item.memberId !== id);
       await this.write(body);
       return member;
     });
@@ -546,8 +548,17 @@ export class FileStore implements LeadStore {
   async syncAssignments(batchId: string) {
     await this.locked(async () => {
       const body = await this.read();
-      if (this.fillAssignments(body, batchId) > 0) await this.write(body);
+      const dropped = this.dropOrphanAssignments(body, batchId);
+      if (this.fillAssignments(body, batchId) + dropped > 0) await this.write(body);
     });
+  }
+
+  /** Remove assignment rows left by people who are no longer in any batch. */
+  private dropOrphanAssignments(body: FileBody, batchId: string) {
+    const people = new Set(body.learners.map((item) => item.id));
+    const before = body.assignments.length;
+    body.assignments = body.assignments.filter((item) => item.batchId !== batchId || people.has(item.memberId));
+    return before - body.assignments.length;
   }
 
   private fillAssignments(body: FileBody, batchId: string) {
