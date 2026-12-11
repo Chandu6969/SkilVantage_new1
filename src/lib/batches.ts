@@ -1,4 +1,4 @@
-import type { LearnerType, TrainingBatch } from "@/lib/types";
+import type { BatchMember, LearnerType, RemovedLearner, TrainingBatch } from "@/lib/types";
 
 export const STARTER_BATCHES: TrainingBatch[] = [
   {
@@ -153,4 +153,20 @@ export function deskDate(now = new Date()) {
     month: "long",
     year: "numeric",
   }).format(now);
+}
+
+/**
+ * People taken out of one batch and put in another (moved, not dropped) still have a
+ * "removed" record. Hide those from "Sent back to Registrations": a person counts as
+ * moved when their phone number (or, with no phone, their name) is in any batch today.
+ */
+export function droppedOnly(removed: RemovedLearner[], current: BatchMember[]) {
+  const phone = (value: string) => value.replace(/\D/g, "").slice(-10);
+  const name = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
+  const phones = new Set(current.map((member) => phone(member.phone)).filter(Boolean));
+  const names = new Set(current.map((member) => name(member.fullName)));
+  return removed.filter((item) => {
+    const digits = phone(item.phone);
+    return digits ? !phones.has(digits) : !names.has(name(item.fullName));
+  });
 }

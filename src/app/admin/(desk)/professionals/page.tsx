@@ -1,7 +1,7 @@
 import { BatchLink } from "@/components/admin/batch-link";
 import { AddBatchForm } from "@/components/admin/add-batch-form";
 import { CohortBoard } from "@/components/admin/cohort-board";
-import { batchLook } from "@/lib/batches";
+import { batchLook, droppedOnly } from "@/lib/batches";
 import { getStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,8 @@ export default async function ProfessionalsPage() {
   const batches = await store.listBatches("professional");
   const members = (await Promise.all(batches.map((batch) => store.listMembers(batch.id)))).flat();
   const registrations = (await store.listRegistrations()).filter((item) => !item.sample && item.learnerType === "professional");
-  const removed = await store.listRemoved("professional");
+  const everyone = (await Promise.all((await store.listBatches()).map((batch) => store.listMembers(batch.id)))).flat();
+  const removed = droppedOnly(await store.listRemoved("professional"), everyone);
   const fees = await store.listFees();
   const memberIds = new Set(members.map((member) => member.id));
   const counts = new Map(batches.map((batch) => [batch.id, members.filter((member) => member.batchId === batch.id).length]));
