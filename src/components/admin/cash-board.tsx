@@ -64,7 +64,9 @@ export function CashBoard({ book, entries, batches, people, teachers }: { book: 
   );
 
   const kind = categoryKind(category);
-  const batchChoices = batches.filter((batch) => batch.learnerType === kind);
+  // Every batch is offered; picking one from the other group switches Student Fee ↔ Professional Fee.
+  const studentBatches = batches.filter((batch) => batch.learnerType === "student");
+  const professionalBatches = batches.filter((batch) => batch.learnerType === "professional");
   const roster = people
     .filter((person) => person.batchId === batchId)
     .sort((a, b) => a.fullName.localeCompare(b.fullName));
@@ -81,6 +83,8 @@ export function CashBoard({ book, entries, batches, people, teachers }: { book: 
   }
 
   function chooseBatch(next: string) {
+    const picked = batches.find((batch) => batch.id === next);
+    if (picked && picked.learnerType !== kind) setCategory(picked.learnerType === "professional" ? "Professional Fee" : "Student Fee");
     setBatchId(next);
     setPartyId("");
     setParty("");
@@ -287,7 +291,16 @@ export function CashBoard({ book, entries, batches, people, teachers }: { book: 
             <Field label="Batch">
               <select value={asksBatch ? batchId : ""} disabled={!asksBatch} onChange={(event) => chooseBatch(event.target.value)} aria-label="Batch" className={`${field} disabled:opacity-70`}>
                 <option value="">{asksBatch ? "Choose a batch" : "Not used for this category"}</option>
-                {asksBatch ? batchChoices.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>) : null}
+                {asksBatch && studentBatches.length ? (
+                  <optgroup label="Students">
+                    {studentBatches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+                  </optgroup>
+                ) : null}
+                {asksBatch && professionalBatches.length ? (
+                  <optgroup label="Professionals">
+                    {professionalBatches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+                  </optgroup>
+                ) : null}
               </select>
             </Field>
             <Field label="From / to">
