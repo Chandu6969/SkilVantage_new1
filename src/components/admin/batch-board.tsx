@@ -379,7 +379,7 @@ export function BatchBoard({ batch, members, batches, fees, today, todayMarks }:
               <p className="mt-4 text-sm text-white/80">{member.note ? `${member.note} · ${batch.name}` : batch.name}</p>
               <Link href={`/admin/people/${member.id}`} className="mt-1 block text-2xl font-semibold leading-tight hover:underline">{member.fullName}</Link>
               <CallNumber phone={member.phone} />
-              <PaymentLine fees={fees.filter((fee) => fee.memberId === member.id)} tone={look.from} />
+              <PaymentLine fees={fees.filter((fee) => fee.memberId === member.id)} month={today.slice(0, 7)} />
               <div className="mt-4 flex flex-wrap gap-2">
                 <select
                   aria-label={`Attendance for ${member.fullName}`}
@@ -413,17 +413,34 @@ function CallNumber({ phone }: { phone: string }) {
   return <a href={href} className="mt-1 inline-block text-sm text-white underline-offset-2 hover:underline">{label}</a>;
 }
 
-function PaymentLine({ fees, tone }: { fees: FeePayment[]; tone: string }) {
-  const latest = [...fees].sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0];
-  if (!latest) {
-    return <p className="mt-3"><span className="inline-flex rounded-full border border-white/40 px-3 py-1 text-sm">Payment not recorded</span></p>;
+/** This month only: green when a payment is recorded this month, red when not. */
+function PaymentLine({ fees, month }: { fees: FeePayment[]; month: string }) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const monthLabel = new Date(Date.UTC(year!, monthNumber! - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+  const thisMonth = fees.filter((fee) => fee.paidOn.startsWith(month));
+  if (thisMonth.length) {
+    const total = thisMonth.reduce((sum, fee) => sum + fee.amount, 0);
+    const last = [...thisMonth].sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]!;
+    const day = Number(last.paidOn.slice(8, 10));
+    return (
+      <div className="mt-3">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16a34a] px-3 py-1 text-sm font-semibold text-white shadow-sm">
+          <span aria-hidden="true">✓</span> Paid · {monthLabel}
+        </span>
+        <p className="mt-2 text-sm text-white/90">{rupees(total)} · paid on {day} {monthLabel.split(" ")[0]}</p>
+      </div>
+    );
   }
-  const [year, month] = latest.paidOn.split("-").map(Number);
-  const label = year && month ? new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }) : latest.paidOn;
+  const latest = [...fees].sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0];
+  const lastLabel = latest
+    ? new Date(`${latest.paidOn}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+    : "";
   return (
     <div className="mt-3">
-      <span className="inline-flex rounded-full bg-white px-3 py-1 text-sm font-medium" style={{ color: tone }}>Payment recorded</span>
-      <p className="mt-2 text-sm text-white/90">{rupees(latest.amount)} · {label}</p>
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dc2626] px-3 py-1 text-sm font-semibold text-white shadow-sm">
+        <span aria-hidden="true">✕</span> Not paid · {monthLabel}
+      </span>
+      <p className="mt-2 text-sm text-white/80">{latest ? `Last paid ${rupees(latest.amount)} on ${lastLabel}` : "No payment recorded yet"}</p>
     </div>
   );
 }
