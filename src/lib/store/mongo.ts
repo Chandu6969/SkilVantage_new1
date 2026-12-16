@@ -20,6 +20,7 @@ const lists = [
   "teacherDays",
   "teacherPays",
   "cashEntries",
+  "feePromises",
 ] as const;
 
 type ListName = (typeof lists)[number];

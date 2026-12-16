@@ -96,6 +96,19 @@ export interface CashBook {
   syncedAt: string;
 }
 
+/** A learner said they will pay on a certain day; the desk reminds the admin then. */
+export interface FeePromise {
+  id: string;
+  batchId: string;
+  memberId: string;
+  /** YYYY-MM-DD: the day they said they will pay. */
+  payOn: string;
+  /** Amount they mentioned, 0 if not said. */
+  amount: number;
+  note: string;
+  createdAt: string;
+}
+
 export interface CashEntry {
   id: string;
   date: string;

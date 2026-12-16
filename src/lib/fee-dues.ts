@@ -1,4 +1,4 @@
-import type { BatchMember, CashEntry, FeePayment } from "@/lib/types";
+import type { BatchMember, CashEntry, FeePayment, FeePromise } from "@/lib/types";
 
 /**
  * Every fee payment for a batch: payments recorded on the student pages plus
@@ -70,4 +70,38 @@ export function feeDues(members: BatchMember[], payments: FeePayment[], month: s
 export function reminderText(name: string, monthLabel: string) {
   const first = name.trim().split(/\s+/)[0] || name;
   return `Hi ${first}, this is a gentle reminder from Skilvantage that your fee for ${monthLabel} is pending. Please pay at your earliest convenience. Ignore this message if you have already paid. Thank you!`;
+}
+
+export type PromiseState = "kept" | "today" | "overdue" | "upcoming";
+
+/**
+ * Where a "will pay on" promise stands today. It counts as kept as soon as any payment
+ * is recorded for that learner on or after the day the promise was noted.
+ */
+export function promiseState(promise: FeePromise, payments: FeePayment[], today: string): PromiseState {
+  const noted = promise.createdAt.slice(0, 10);
+  if (payments.some((fee) => fee.memberId === promise.memberId && fee.paidOn >= noted)) return "kept";
+  if (promise.payOn === today) return "today";
+  return promise.payOn < today ? "overdue" : "upcoming";
+}
+
+/** Promises to chase today: due today first, then overdue (oldest first). Kept ones are left out. */
+export function promisesToChase(promises: FeePromise[], payments: FeePayment[], today: string) {
+  return promises
+    .map((promise) => ({ promise, state: promiseState(promise, payments, today) }))
+    .filter((item) => item.state === "today" || item.state === "overdue")
+    .sort((a, b) => (a.state === b.state ? a.promise.payOn.localeCompare(b.promise.payOn) : a.state === "today" ? -1 : 1));
+}
+
+/** All-day Google Calendar event on the promised day, so the phone reminds even when the desk is closed. */
+export function promiseCalendarLink(promise: FeePromise, name: string, batchName: string, phone = "") {
+  const start = promise.payOn.replaceAll("-", "");
+  const [y, m, d] = promise.payOn.split("-").map(Number);
+  const next = new Date(Date.UTC(y!, m! - 1, d! + 1)).toISOString().slice(0, 10).replaceAll("-", "");
+  const url = new URL("https://calendar.google.com/calendar/render");
+  url.searchParams.set("action", "TEMPLATE");
+  url.searchParams.set("text", `Fee: ${name} (${batchName}) said they will pay${promise.amount ? ` ₹${promise.amount}` : ""}`);
+  url.searchParams.set("dates", `${start}/${next}`);
+  url.searchParams.set("details", [`${name} from ${batchName} promised to pay the fee today.`, phone ? `Phone: ${phone}` : "", promise.note ? `Note: ${promise.note}` : "", "Check Fee dues on the Skilvantage desk."].filter(Boolean).join("\n"));
+  return url.toString();
 }

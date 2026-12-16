@@ -35,3 +35,20 @@ test("who hasn't paid this month, and who has never paid", () => {
 test("reminder message", () => {
   assert.match(reminderText("Ravi Kumar", "December 2026"), /^Hi Ravi, .*December 2026 is pending/);
 });
+
+test("promise reminders", async () => {
+  const { promiseState, promisesToChase, promiseCalendarLink } = await import("../src/lib/fee-dues");
+  const promise = (id: string, memberId: string, payOn: string, createdAt = "2026-12-10T05:00:00.000Z") => ({ id, batchId: "S", memberId, payOn, amount: 2000, note: "after salary", createdAt });
+  const today = "2026-12-16";
+  const payments = [fee("p1", "a", "2026-12-12")];
+  assert.equal(promiseState(promise("1", "a", "2026-12-16"), payments, today), "kept"); // paid after promising
+  assert.equal(promiseState(promise("2", "b", "2026-12-16"), payments, today), "today");
+  assert.equal(promiseState(promise("3", "c", "2026-12-14"), payments, today), "overdue");
+  assert.equal(promiseState(promise("4", "d", "2026-12-20"), payments, today), "upcoming");
+  assert.equal(promiseState(promise("5", "a", "2026-12-16", "2026-12-14T05:00:00.000Z"), payments, today), "today"); // paid before promising doesn't count
+  const chase = promisesToChase([promise("3", "c", "2026-12-14"), promise("4", "d", "2026-12-20"), promise("2", "b", "2026-12-16"), promise("1", "a", "2026-12-16")], payments, today);
+  assert.deepEqual(chase.map((x) => x.promise.id), ["2", "3"]);
+  const link = new URL(promiseCalendarLink(promise("2", "b", "2026-12-31"), "Ravi Kumar", "SASI"));
+  assert.equal(link.searchParams.get("dates"), "20261231/20270101");
+  assert.match(link.searchParams.get("text") || "", /Ravi Kumar \(SASI\).*₹2000/);
+});

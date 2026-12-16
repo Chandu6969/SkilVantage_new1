@@ -7,7 +7,7 @@ import { assignmentId, batchId, facultyPayId } from "@/lib/ids";
 import { hashToken } from "@/lib/security";
 import type { LeadStore } from "@/lib/store/types";
 import { emptyCashBook } from "@/lib/cash-book";
-import type { AnalyticsEvent, AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Enquiry, Faculty, FacultyDay, FacultyPay, FeePayment, FollowUp, LearnerType, Registration, RemovedLearner, Session, StoredFile, TeacherNote, TrainingBatch } from "@/lib/types";
+import type { AnalyticsEvent, AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Enquiry, Faculty, FacultyDay, FacultyPay, FeePayment, FollowUp, LearnerType, Registration, RemovedLearner, Session, StoredFile, TeacherNote, TrainingBatch, FeePromise } from "@/lib/types";
 
 interface FileBody {
   meta: Record<string, string>;
@@ -29,10 +29,11 @@ interface FileBody {
   teacherPays: FacultyPay[];
   cashBook: CashBook;
   cashEntries: CashEntry[];
+  feePromises: FeePromise[];
 }
 
 function emptyBody(): FileBody {
-    return { meta: {}, registrations: [], enquiries: [], followups: [], events: [], files: [], sessions: [], batches: [], learners: [], removed: [], attendance: [], fees: [], assignments: [], teacherNotes: [], teachers: [], teacherDays: [], teacherPays: [], cashBook: emptyCashBook(), cashEntries: [] };
+    return { meta: {}, registrations: [], enquiries: [], followups: [], events: [], files: [], sessions: [], batches: [], learners: [], removed: [], attendance: [], fees: [], assignments: [], teacherNotes: [], teachers: [], teacherDays: [], teacherPays: [], cashBook: emptyCashBook(), cashEntries: [], feePromises: [] };
 }
 
 export class FileStore implements LeadStore {
@@ -96,6 +97,7 @@ export class FileStore implements LeadStore {
     parsed.teacherPays ||= [];
     parsed.cashBook ||= emptyCashBook();
     parsed.cashEntries ||= [];
+    parsed.feePromises ||= [];
     return parsed;
   }
 
@@ -734,6 +736,32 @@ export class FileStore implements LeadStore {
       body.cashBook = { ...(body.cashBook || emptyCashBook()), syncedAt: at };
       await this.write(body);
       return body.cashBook;
+    });
+  }
+
+  async listFeePromises() {
+    const body = await this.read();
+    return [...(body.feePromises || [])].sort((a, b) => a.payOn.localeCompare(b.payOn));
+  }
+
+  async saveFeePromise(promise: FeePromise) {
+    return this.locked(async () => {
+      const body = await this.read();
+      body.feePromises = (body.feePromises || []).filter((item) => item.memberId !== promise.memberId && item.id !== promise.id);
+      body.feePromises.push(promise);
+      await this.write(body);
+      return promise;
+    });
+  }
+
+  async deleteFeePromise(id: string) {
+    return this.locked(async () => {
+      const body = await this.read();
+      const before = (body.feePromises || []).length;
+      body.feePromises = (body.feePromises || []).filter((item) => item.id !== id);
+      if (body.feePromises.length === before) return false;
+      await this.write(body);
+      return true;
     });
   }
 

@@ -18,6 +18,7 @@ import type {
   Session,
   StoredFile,
   TrainingBatch,
+  FeePromise,
 } from "@/lib/types";
 import type { MessageTemplate } from "@/lib/batches";
 
@@ -78,6 +79,10 @@ export interface LeadStore {
   getCashBook(): Promise<CashBook>;
   saveCashBook(book: Pick<CashBook, "openingCash" | "openingBank">): Promise<CashBook>;
   markCashSynced(at: string): Promise<CashBook>;
+  listFeePromises(): Promise<FeePromise[]>;
+  /** One promise per learner: saving replaces their earlier one. */
+  saveFeePromise(promise: FeePromise): Promise<FeePromise>;
+  deleteFeePromise(id: string): Promise<boolean>;
   listCashEntries(): Promise<CashEntry[]>;
   addCashEntry(entry: CashEntry): Promise<void>;
   updateCashEntry(id: string, patch: Omit<CashEntry, "id" | "createdAt">): Promise<CashEntry | null>;

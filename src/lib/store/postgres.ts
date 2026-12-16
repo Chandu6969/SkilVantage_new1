@@ -6,7 +6,7 @@ import { assignmentId, batchId, facultyPayId } from "@/lib/ids";
 import { hashToken } from "@/lib/security";
 import type { LeadStore } from "@/lib/store/types";
 import { emptyCashBook } from "@/lib/cash-book";
-import type { AnalyticsEvent, AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Enquiry, Faculty, FacultyDay, FacultyPay, FeePayment, FollowUp, LearnerType, Registration, RemovedLearner, Session, StoredFile, TeacherNote, TrainingBatch } from "@/lib/types";
+import type { AnalyticsEvent, AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Enquiry, Faculty, FacultyDay, FacultyPay, FeePayment, FollowUp, LearnerType, Registration, RemovedLearner, Session, StoredFile, TeacherNote, TrainingBatch, FeePromise } from "@/lib/types";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS registrations (
@@ -892,6 +892,24 @@ export class PostgresStore implements LeadStore {
       [current.updatedAt || at, JSON.stringify(next)],
     );
     return next;
+  }
+
+  async listFeePromises() {
+    const rows = await this.deskRows<FeePromise>("fee-promise");
+    return rows.sort((a, b) => a.payOn.localeCompare(b.payOn));
+  }
+
+  async saveFeePromise(promise: FeePromise) {
+    await this.init();
+    await pool().query("DELETE FROM desk_items WHERE kind = 'fee-promise' AND (member_id = $1 OR id = $2)", [promise.memberId, promise.id]);
+    await this.putDesk("fee-promise", promise.id, promise.memberId, promise.createdAt, promise);
+    return promise;
+  }
+
+  async deleteFeePromise(id: string) {
+    await this.init();
+    const result = await pool().query("DELETE FROM desk_items WHERE id = $1 AND kind = 'fee-promise'", [id]);
+    return (result.rowCount ?? 0) > 0;
   }
 
   async listCashEntries() {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { LearnerType } from "@/lib/types";
 import { AttendanceLine, CourseBars, FEE_COLORS, FeeDoughnut, MonthColumns, TeacherProgress, type MonthPoint } from "@/components/admin/overview-charts";
 
@@ -51,6 +52,7 @@ export type OverviewData = {
   fees: OverviewFee[];
   teacherPays: OverviewPay[];
   months: MonthPoint[];
+  feeReminders?: { id: string; memberId: string; name: string; batchId: string; batchName: string; payOn: string; amount: number; note: string; state: "today" | "overdue" | "kept" | "upcoming" }[];
 };
 
 function rupees(value: number) {
@@ -73,6 +75,7 @@ export function DeskOverview({ data }: { data: OverviewData }) {
   ];
   return (
     <section className="dash-board rounded-[28px] p-3 sm:p-5">
+      {data.feeReminders?.length ? <FeeReminders items={data.feeReminders} /> : null}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <GradientCard from="#065f46" to="#10b981" title="Students" value={String(data.students)} detail={`${data.siteStudents} registered on the website`} />
         <GradientCard from="#312e81" to="#818cf8" title="Professionals" value={String(data.professionals)} detail={`${data.siteProfessionals} registered on the website`} />
@@ -238,4 +241,35 @@ function paymentRows(data: OverviewData) {
     color: pay.status === "paid" ? "#8b5cf6" : "#f43f5e",
   }));
   return [...fees, ...pays].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+}
+
+function FeeReminders({ items }: { items: NonNullable<OverviewData["feeReminders"]> }) {
+  const today = items.filter((item) => item.state === "today");
+  const missed = items.filter((item) => item.state === "overdue");
+  const shortDay = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+  };
+  return (
+    <div className="mb-4 rounded-3xl border border-rose-300/60 bg-gradient-to-r from-rose-50 to-amber-50 p-4 text-[#3b1d1d] shadow-sm">
+      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+        <span className="text-lg" aria-hidden="true">🔔</span>
+        Fee reminders
+        {today.length ? <span className="rounded-full bg-rose-600 px-2 py-0.5 text-xs text-white">{today.length} today</span> : null}
+        {missed.length ? <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs text-white">{missed.length} missed</span> : null}
+      </p>
+      <ul className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2">
+        {items.slice(0, 8).map((item) => (
+          <li key={item.id} className="flex flex-wrap items-baseline gap-x-2">
+            <Link href={`/admin/fee-dues?batch=${item.batchId}`} className="font-semibold hover:underline">{item.name}</Link>
+            <span className="text-xs text-[#7a4b4b]">
+              {item.batchName} · {item.state === "today" ? "said they will pay today" : `promised ${shortDay(item.payOn)}`}
+              {item.amount ? ` · ${rupees(item.amount)}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {items.length > 8 ? <p className="mt-2 text-xs text-[#7a4b4b]">+{items.length - 8} more on the Fee dues pages</p> : null}
+    </div>
+  );
 }

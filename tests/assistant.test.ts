@@ -35,7 +35,12 @@ const cashEntries = [
   entry("c4", "2026-12-05", "transfer", "bank", "Transfer", 2000),
   entry("c5", "2026-11-10", "out", "bank", "Internet", 999),
 ];
-const data: AssistantData = { batches, members, marks, assignments, fees, faculty, facultyPays, cashBook, cashEntries, today: "2026-12-07" };
+const feePromises = [
+  { id: "P1", batchId: "S", memberId: "b", payOn: "2026-12-07", amount: 2000, note: "after salary", createdAt: "2026-12-04T05:00:00.000Z" },
+  { id: "P2", batchId: "W", memberId: "c", payOn: "2026-12-05", amount: 0, note: "", createdAt: "2026-12-01T05:00:00.000Z" },
+  { id: "P3", batchId: "W", memberId: "d", payOn: "2026-12-10", amount: 0, note: "", createdAt: "2026-12-06T05:00:00.000Z" },
+];
+const data: AssistantData = { batches, members, marks, assignments, fees, faculty, facultyPays, cashBook, cashEntries, feePromises, today: "2026-12-07" };
 const names = (q: string, table = 0) => (answerQuestion(q, data).tables?.[table]?.rows || []).map((r) => (typeof r[0] === "object" && "text" in r[0] ? r[0].text : String(r[0])));
 
 test("reads days and months", () => {
@@ -128,6 +133,13 @@ test("cash and bank", () => {
   assert.equal(tile("money in and out this month", "Net"), "₹10,850");
   assert.equal(tile("expenses last month", "Spent"), "₹999");
   assert.equal(answerQuestion("rent this month", data).title, "Rent · December 2026");
+});
+
+test("payment promises", () => {
+  assert.deepEqual(names("who promised to pay today"), ["Ravi Kumar"]);
+  assert.deepEqual(names("missed payment promises"), ["Sai Divya"]);
+  assert.deepEqual(names("upcoming payment promises"), ["Anil T"]);
+  assert.deepEqual(names("who will pay"), ["Sai Divya", "Ravi Kumar", "Anil T"]);
 });
 
 test("fees", () => {

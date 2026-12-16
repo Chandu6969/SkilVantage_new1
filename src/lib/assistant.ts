@@ -6,8 +6,9 @@
  * the answer out exactly from the dashboard's own data. No internet calls, no cost.
  */
 import { settleCash } from "@/lib/cash-book";
+import { batchFeePayments, promiseState } from "@/lib/fee-dues";
 import { programName } from "@/lib/palette";
-import type { AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Faculty, FacultyPay, FeePayment, TrainingBatch } from "@/lib/types";
+import type { AttendanceMark, BatchMember, CashBook, CashEntry, ClassAssignment, Faculty, FacultyPay, FeePayment, FeePromise, TrainingBatch } from "@/lib/types";
 
 export type AssistantData = {
   batches: TrainingBatch[];
@@ -21,6 +22,8 @@ export type AssistantData = {
   /** Cash & Bank book. */
   cashBook?: CashBook;
   cashEntries?: CashEntry[];
+  /** "Will pay on" promises from the Fee dues page. */
+  feePromises?: FeePromise[];
   /** Today as YYYY-MM-DD in India time. */
   today: string;
 };
@@ -52,6 +55,7 @@ export const SUGGESTIONS = [
   "Never submitted an assignment",
   "Fees not paid this month",
   "Fees collected this month",
+  "Who promised to pay today?",
   "Teacher payments this month",
   "Cash and bank balance",
   "Expenses this month",
@@ -789,6 +793,40 @@ function entryRow(e: CashEntry): Cell[] {
   return [niceDay(e.date), type, account, what || "—", rupees(e.amount)];
 }
 
+function promisesView(q: string, data: AssistantData): Answer {
+  const scope = readScope(q, data);
+  const people = new Map(roster(data, scope.batches).map((m) => [m.id, m]));
+  const payments = scope.batches.flatMap((batch) => batchFeePayments(batch.id, data.members.filter((m) => m.batchId === batch.id), data.fees, data.cashEntries || []));
+  const all = (data.feePromises || [])
+    .filter((p) => people.has(p.memberId))
+    .map((p) => ({ p, m: people.get(p.memberId)!, state: promiseState(p, payments, data.today) }));
+  const wantToday = /\btoday\b/.test(q) && !/\bmissed\b|\boverdue\b|\ball\b|\bupcoming\b/.test(q);
+  const wantMissed = /\bmissed\b|\boverdue\b|\bbroke\b|\bdidn'?t pay\b|\bnot paid\b/.test(q);
+  const wantUpcoming = /\bupcoming\b|\bthis week\b|\bnext\b|\btomorrow\b/.test(q);
+  const pick = all
+    .filter(({ state }) => (wantToday ? state === "today" : wantMissed ? state === "overdue" : wantUpcoming ? state === "upcoming" : state !== "kept"))
+    .sort((a, b) => a.p.payOn.localeCompare(b.p.payOn));
+  const label = { today: { pill: "bad", text: "Today" }, overdue: { pill: "warn", text: "Missed" }, upcoming: { pill: "info", text: "Upcoming" }, kept: { pill: "good", text: "Paid" } } as const;
+  return {
+    kind: "answer",
+    title: wantToday ? "Promised to pay today" : wantMissed ? "Missed payment promises" : wantUpcoming ? "Upcoming payment promises" : "Payment promises",
+    sub: scope.label,
+    tiles: [
+      { label: "Today", value: String(all.filter((x) => x.state === "today").length), tone: "bad" },
+      { label: "Missed", value: String(all.filter((x) => x.state === "overdue").length), tone: "warn" },
+      { label: "Upcoming", value: String(all.filter((x) => x.state === "upcoming").length), tone: "info" },
+      { label: "Kept", value: String(all.filter((x) => x.state === "kept").length), tone: "good" },
+    ],
+    tables: [{
+      title: `Learners (${pick.length})`,
+      cols: ["Name", "Batch", "Will pay on", "Amount", "Status", "Note"],
+      rows: pick.map(({ p, m, state }) => [personLink(m), batchName(data, m.batchId), niceDay(p.payOn), p.amount ? rupees(p.amount) : "—", label[state], p.note || "—"]),
+      empty: wantToday ? "No one promised to pay today." : "No payment promises here. Add one from Fee dues → “Will pay on…”.",
+    }],
+    follow: ["Missed payment promises", "Upcoming payment promises", "Fees not paid this month"],
+  };
+}
+
 function help(data: AssistantData, extra?: string): Answer {
   return {
     kind: "help",
@@ -825,6 +863,7 @@ export function answerQuestion(question: string, data: AssistantData): Answer {
   if (/\bcash\b|\bbank\b|\bbalance\b|\bexpense|\bspent\b|\bspend|\bincome\b|\binflow\b|\boutflow\b|\bmoney (in|out)\b|\bprofit\b|\bloss\b|\btransfer|\brent\b|\binternet\b|\bin hand\b/.test(q) && !/\bfees?\b|\bstudents?\b/.test(q)) {
     return cashView(q, data);
   }
+  if (/\bpromis|\bwill pay\b|\bsaid (they|he|she)? ?(will|would) pay\b|\bpay(ing)? on\b/.test(q)) return promisesView(q, data);
   if (/\bfees?\b|\bpaid\b|\bpayments?\b|\bunpaid\b|\bcollect/.test(q) || (/\bdues?\b/.test(q) && !/assignment|submit|submission|homework/.test(q))) return feesView(q, data);
   if (/assignment|submit|submission|homework|\btask\b|\bpending\b/.test(q)) {
     // "who submitted late" / "late submissions" for one assignment (latest, named or by date); "most late" across all.

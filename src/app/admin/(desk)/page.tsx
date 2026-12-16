@@ -3,18 +3,21 @@ import { DeskOverview, type OverviewData } from "@/components/admin/desk-overvie
 import { programChoices, programLook, programName } from "@/lib/palette";
 import { getStore } from "@/lib/store";
 import { isOffDay } from "@/lib/class-days";
+import { batchFeePayments, promisesToChase } from "@/lib/fee-dues";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
   const store = getStore();
-  const [batches, registrations, fees, assignments, teachers, pays] = await Promise.all([
+  const [batches, registrations, fees, assignments, teachers, pays, cash, promises] = await Promise.all([
     store.listBatches(),
     store.listRegistrations(),
     store.listFees(),
     store.listAssignments(),
     store.listFaculty(),
     store.listFacultyPays(),
+    store.listCashEntries(),
+    store.listFeePromises(),
   ]);
   const members = (await Promise.all(batches.map((batch) => store.listMembers(batch.id)))).flat();
   const marks = (await Promise.all(batches.map((batch) => store.listAttendance(batch.id)))).flat();
@@ -84,6 +87,15 @@ export default async function AdminHome() {
       };
     }),
     months,
+    feeReminders: (() => {
+      // "Will pay on" promises that are due today or were missed, across every batch.
+      const payments = batches.flatMap((batch) => batchFeePayments(batch.id, members.filter((m) => m.batchId === batch.id), fees, cash));
+      return promisesToChase(promises, payments, today).flatMap(({ promise, state }) => {
+        const member = members.find((m) => m.id === promise.memberId);
+        if (!member) return [];
+        return [{ id: promise.id, memberId: member.id, name: member.fullName, batchId: member.batchId, batchName: batchOf(member.batchId)?.name || "", payOn: promise.payOn, amount: promise.amount, note: promise.note, state }];
+      });
+    })(),
   };
 
   return (

@@ -4,7 +4,8 @@ import { CopyListButton } from "@/components/admin/copy-list-button";
 import { DeskHeader } from "@/components/admin/desk-header";
 import { batchLook, callHref, displayPhone, initials, whatsAppHref } from "@/lib/batches";
 import { todayIST } from "@/lib/dates";
-import { batchFeePayments, feeDues, reminderText } from "@/lib/fee-dues";
+import { FeePromiseControl } from "@/components/admin/fee-promise";
+import { batchFeePayments, feeDues, promiseCalendarLink, promiseState, promisesToChase, reminderText } from "@/lib/fee-dues";
 import { getStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -36,8 +37,13 @@ export default async function FeeDuesPage({ searchParams }: { searchParams: Prom
   if (!batch) {
     return <p className="p-6 text-sm">No batches yet.</p>;
   }
-  const [members, fees, cash] = await Promise.all([store.listMembers(batch.id), store.listFees(), store.listCashEntries()]);
+  const [members, fees, cash, allPromises] = await Promise.all([store.listMembers(batch.id), store.listFees(), store.listCashEntries(), store.listFeePromises()]);
   const payments = batchFeePayments(batch.id, members, fees, cash);
+  const ids = new Set(members.map((member) => member.id));
+  const promises = allPromises.filter((promise) => ids.has(promise.memberId));
+  const promiseOf = new Map(promises.map((promise) => [promise.memberId, promise]));
+  const chase = promisesToChase(promises, payments, today);
+  const memberOf = new Map(members.map((member) => [member.id, member]));
   const dues = feeDues(members, payments, month, view);
   const look = batchLook(batch);
   const noun = batch.learnerType === "student" ? "student" : "professional";
@@ -81,6 +87,29 @@ export default async function FeeDuesPage({ searchParams }: { searchParams: Prom
         ) : null}
         <div className="ml-auto">{dues.unpaid.length ? <CopyListButton text={listText} /> : null}</div>
       </div>
+
+      {chase.length ? (
+        <section className="mt-4 rounded-2xl border border-rose-400/40 bg-rose-500/10 p-4">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-rose-200">🔔 Follow up today ({chase.length})</h2>
+          <ul className="mt-2 grid gap-1.5 text-sm">
+            {chase.map(({ promise, state }) => {
+              const member = memberOf.get(promise.memberId)!;
+              const wa = whatsAppHref(member.phone, reminderText(member.fullName, period));
+              return (
+                <li key={promise.id} className="flex flex-wrap items-center gap-2">
+                  <Link href={`/admin/people/${member.id}#payments`} className="font-semibold hover:underline">{member.fullName}</Link>
+                  <span className="text-[var(--desk-muted)]">
+                    {state === "today" ? "said they will pay today" : `said they would pay on ${day(promise.payOn)}`}
+                    {promise.amount ? ` · ${rupees(promise.amount)}` : ""}
+                    {promise.note ? ` · “${promise.note}”` : ""}
+                  </span>
+                  {wa ? <a href={wa} target="_blank" rel="noreferrer" className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#25d366] px-2.5 text-xs font-semibold text-[#063d1f]"><MessageCircle className="size-3.5" aria-hidden="true" /> Remind</a> : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="mt-4 grid grid-cols-3 gap-3">
         <div className="rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card)] p-4">
@@ -127,6 +156,19 @@ export default async function FeeDuesPage({ searchParams }: { searchParams: Prom
                       <a href={call} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--desk-line)] px-3 text-xs font-medium"><Phone className="size-3.5" aria-hidden="true" /> Call</a>
                     ) : null}
                     <Link href={`/admin/people/${row.member.id}#payments`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--desk-line)] px-3 text-xs font-medium"><Wallet className="size-3.5" aria-hidden="true" /> Add payment</Link>
+                    {(() => {
+                      const promise = promiseOf.get(row.member.id) || null;
+                      return (
+                        <FeePromiseControl
+                          key={promise?.id || "none"}
+                          memberId={row.member.id}
+                          promise={promise}
+                          state={promise ? promiseState(promise, payments, today) : null}
+                          today={today}
+                          calendarHref={promise ? promiseCalendarLink(promise, row.member.fullName, batch.name, displayPhone(row.member.phone)) : ""}
+                        />
+                      );
+                    })()}
                   </div>
                 </li>
               );
