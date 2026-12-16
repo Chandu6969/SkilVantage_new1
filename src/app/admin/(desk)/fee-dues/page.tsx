@@ -142,13 +142,13 @@ export default async function FeeDuesPage({ searchParams }: { searchParams: Prom
                 <li key={row.member.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-4 py-3">
                   <span className="w-6 text-sm text-[var(--desk-muted)] tabular-nums">{index + 1}.</span>
                   <span className="grid size-9 place-items-center rounded-full text-xs font-semibold text-white" style={{ background: look.from }}>{initials(row.member.fullName)}</span>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-48 flex-1">
                     <Link href={`/admin/people/${row.member.id}`} className="font-semibold hover:underline">{row.member.fullName}</Link>
                     <p className="text-xs text-[var(--desk-muted)]">
                       {displayPhone(row.member.phone) || "No phone"} · {row.lastPaidOn ? `last paid ${day(row.lastPaidOn)} · ${rupees(row.totalPaid)} so far` : "no payment recorded yet"}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex w-full flex-wrap gap-2 pl-9 sm:w-auto sm:pl-0">
                     {wa ? (
                       <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#25d366] px-3 text-xs font-semibold text-[#063d1f]"><MessageCircle className="size-3.5" aria-hidden="true" /> Remind</a>
                     ) : null}
