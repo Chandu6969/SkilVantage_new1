@@ -9,6 +9,8 @@ import { HOLIDAY_NAMES } from "@/lib/holiday-names";
 import { isOffDay } from "@/lib/class-days";
 import { reportFileTitle } from "@/lib/report-names";
 import { AssignmentMatrix } from "@/components/admin/assignment-matrix";
+import { PaymentStatement } from "@/components/admin/payment-statement";
+import { batchFeePayments } from "@/lib/fee-dues";
 import { buildStudentProfile } from "@/lib/student-profile";
 import { displayPhone } from "@/lib/batches";
 import { classPay } from "@/lib/faculty";
@@ -93,7 +95,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 async function printTitle(params: PrintParams) {
   const store = getStore();
-  const section = params.section === "assignments" || params.section === "teachers" || params.section === "person" || params.section === "cash" ? params.section : "attendance";
+  const section = params.section === "assignments" || params.section === "teachers" || params.section === "person" || params.section === "cash" || params.section === "fees" ? params.section : "attendance";
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Calcutta" });
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date || "") ? params.date! : today;
   const month = /^\d{4}-\d{2}$/.test(params.month || "") ? params.month! : section === "teachers" ? today.slice(0, 7) : "";
@@ -112,7 +114,7 @@ async function printTitle(params: PrintParams) {
     } else if (section === "teachers" && params.id) {
       personName = (await store.listFaculty()).find((item) => item.id === params.id)?.fullName || "";
     }
-    return reportFileTitle({ section, date, month, span: params.span, batchName: section === "attendance" || section === "assignments" ? batch?.name : undefined, personName, professional });
+    return reportFileTitle({ section, date, month, span: params.span, batchName: section === "attendance" || section === "assignments" || section === "fees" ? batch?.name : undefined, personName, professional });
   } catch {
     return reportFileTitle({ section, date, month, span: params.span });
   }
@@ -121,7 +123,7 @@ async function printTitle(params: PrintParams) {
 export default async function PrintPage({ searchParams }: { searchParams: Promise<PrintParams> }) {
   const params = await searchParams;
   const pdfName = `${await printTitle(params)}.pdf`;
-  const section = params.section === "assignments" || params.section === "teachers" || params.section === "person" || params.section === "cash" ? params.section : "attendance";
+  const section = params.section === "assignments" || params.section === "teachers" || params.section === "person" || params.section === "cash" || params.section === "fees" ? params.section : "attendance";
   const store = getStore();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Calcutta" });
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date || "") ? params.date! : today;
@@ -382,6 +384,24 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   const members = (await store.listMembers(batch.id)).sort((a, b) => a.fullName.localeCompare(b.fullName));
   const tone = toneOf(batch.learnerType);
   const audience = batch.learnerType === "professional" ? "Professionals" : "Students";
+
+  if (section === "fees") {
+    // Every fee payment received from each learner, for sharing with the batch.
+    const monthKey = /^\d{4}-\d{2}$/.test(params.month || "") ? params.month! : "";
+    const [fees, cash] = await Promise.all([store.listFees(), store.listCashEntries()]);
+    const payments = batchFeePayments(batch.id, members, fees, cash).filter((p) => !monthKey || p.paidOn.startsWith(monthKey));
+    return (
+      <PaymentStatement
+        back={`/admin/fee-dues?batch=${batch.id}`}
+        batchName={batch.name}
+        audience={audience}
+        period={monthKey ? monthTitle(monthKey) : "All payments so far"}
+        generated={generated}
+        members={members}
+        payments={payments}
+      />
+    );
+  }
 
   if (section === "assignments" && params.span === "batch") {
     // Every learner × every assignment, so students can see what they still owe.

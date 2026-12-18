@@ -38,6 +38,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
         <Link href={`/admin/attendance?batch=${batch.id}`} className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Take Attendance</Link>
         <Link href="/admin/assignments" className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Assignments</Link>
         <Link href={`/admin/fee-dues?batch=${batch.id}`} className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Fee Dues</Link>
+        <Link href={`/admin/print?section=fees&batch=${batch.id}`} className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Payment statement</Link>
         <Link href="/admin/attendance" className="rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 py-2">Attendance Reports</Link>
         <BatchRename batch={batch} tone={look.from} />
         <DeleteBatch id={batch.id} name={batch.name} count={members.length} back={back} light />

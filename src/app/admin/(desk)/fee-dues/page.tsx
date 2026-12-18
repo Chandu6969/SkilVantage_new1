@@ -1,4 +1,4 @@
-import { MessageCircle, Phone, Wallet } from "lucide-react";
+import { MessageCircle, Phone, Printer, Wallet } from "lucide-react";
 import Link from "next/link";
 import { CopyListButton } from "@/components/admin/copy-list-button";
 import { DeskHeader } from "@/components/admin/desk-header";
@@ -85,7 +85,10 @@ export default async function FeeDuesPage({ searchParams }: { searchParams: Prom
             <Link href={link({ month: shift(month, 1) })} aria-label="Next month" className="rounded-lg px-2 py-1.5 hover:bg-white/10">›</Link>
           </div>
         ) : null}
-        <div className="ml-auto">{dues.unpaid.length ? <CopyListButton text={listText} /> : null}</div>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Link href={`/admin/print?section=fees&batch=${batch.id}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--desk-line)] bg-[var(--desk-card)] px-3 text-sm font-medium"><Printer className="size-4" aria-hidden="true" /> Payment statement</Link>
+          {dues.unpaid.length ? <CopyListButton text={listText} /> : null}
+        </div>
       </div>
 
       {chase.length ? (

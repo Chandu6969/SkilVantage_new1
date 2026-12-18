@@ -26,7 +26,7 @@ function clean(text: string) {
 }
 
 export type ReportNameInput = {
-  section: "attendance" | "assignments" | "teachers" | "person" | "cash";
+  section: "attendance" | "assignments" | "teachers" | "person" | "cash" | "fees";
   date: string;
   month?: string;
   span?: string;
@@ -49,6 +49,8 @@ export function reportFileTitle(input: ReportNameInput) {
       return clean(`Teacher Payment Report ${reportMonth(month || date.slice(0, 7))}${personName ? ` - ${personName}` : ""}`);
     case "person":
       return clean(`${professional ? "Professional" : "Student"} Profile${personName ? ` - ${personName}` : ""}`);
+    case "fees":
+      return withBatch(`Payment Statement ${month ? reportMonth(month) : "All"}`);
     case "cash":
       return clean(`Cash Book Report ${month ? reportMonth(month) : "All months"}`);
   }
