@@ -2,7 +2,7 @@
 
 import { SearchField } from "@/components/admin/search-field";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { CalendarDays, ListChecks, Search } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { todayIST } from "@/lib/dates";
@@ -177,7 +177,7 @@ function AssignmentDesk({
   const theme = audienceTheme[audience];
   const selected = batchId || batches[0]?.id || "";
   const [focusDay, setFocusDay] = useState(todayIST());
-  const [span, setSpan] = useState<"daily" | "monthly" | "student">(initialStudent ? "student" : "daily");
+  const [span, setSpan] = useState<"daily" | "monthly" | "student" | "topics">(initialStudent ? "student" : "daily");
   const [studentId, setStudentId] = useState(initialStudent);
   const [month, setMonth] = useState(focusDay.slice(0, 7));
   const [clearing, setClearing] = useState("");
@@ -186,7 +186,7 @@ function AssignmentDesk({
   const roster = members.filter((member) => member.batchId === selected).sort((a, b) => a.fullName.localeCompare(b.fullName));
   const learner = roster.find((member) => member.id === studentId) || roster[0];
   const rows = items
-    .filter((item) => item.batchId === selected && (span === "student" ? item.memberId === learner?.id : span === "monthly" ? item.dueOn.startsWith(month) : item.dueOn === focusDay))
+    .filter((item) => item.batchId === selected && (span === "topics" ? true : span === "student" ? item.memberId === learner?.id : span === "monthly" ? item.dueOn.startsWith(month) : item.dueOn === focusDay))
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title) || nameOf(a.memberId).localeCompare(nameOf(b.memberId)));
   const [who, setWho] = useState("");
   const words = who.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -247,7 +247,8 @@ function AssignmentDesk({
             id="assignment-span"
             value={span}
             onChange={(event) => {
-              const next = event.target.value === "monthly" ? "monthly" : event.target.value === "student" ? "student" : "daily";
+              const value = event.target.value;
+              const next = value === "monthly" ? "monthly" : value === "student" ? "student" : value === "topics" ? "topics" : "daily";
               setSpan(next);
               if (next === "monthly") setMonth(focusDay.slice(0, 7));
             }}
@@ -257,7 +258,13 @@ function AssignmentDesk({
             <option value="daily">Daily</option>
             <option value="monthly">Monthly</option>
             <option value="student">Student history</option>
+            <option value="topics">All assignments</option>
           </select>
+          {span !== "topics" ? (
+            <button type="button" onClick={() => setSpan("topics")} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white/15 px-3 text-sm font-medium hover:bg-white/25">
+              <ListChecks className="size-4" aria-hidden="true" /> All assignments
+            </button>
+          ) : null}
           {span === "daily" ? (
             <span className="flex items-center gap-1">
               <button type="button" aria-label="Previous day" onClick={() => setFocusDay(shiftDay(focusDay, -1))} className="h-10 rounded-xl bg-white/15 px-3 text-sm">‹</button>
@@ -285,7 +292,7 @@ function AssignmentDesk({
               style={{ colorScheme: "dark" }}
             />
           ) : null}
-          {span !== "student" || learner ? (
+          {span !== "topics" && (span !== "student" || learner) ? (
             <Link href={printHref} className="inline-flex h-10 items-center rounded-xl bg-white px-3 text-sm font-medium" style={{ color: theme.from }}>
               {span === "monthly" ? "Print monthly report" : span === "student" ? "Print student history" : "Print daily report"}
             </Link>
@@ -299,6 +306,21 @@ function AssignmentDesk({
             <div className="rounded-2xl bg-white/75 p-4">
               <StageBar slices={slices} done={slices.filter((slice) => slice.label !== "Pending").reduce((sum, slice) => sum + slice.value, 0)} doneLabel="handed in" />
             </div>
+            {span === "topics" ? (
+              <TopicIndex
+                batches={batches}
+                selected={selected}
+                items={items.filter((item) => item.batchId === selected)}
+                onBatch={onBatch}
+                onOpen={(day) => {
+                  setFocusDay(day);
+                  setSpan("daily");
+                  setWho("");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
+            ) : (
+            <>
             {span === "student" ? (
               <div className="grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-2">
                 <label className="grid gap-1 text-sm">Batch
@@ -408,9 +430,101 @@ function AssignmentDesk({
             </ul>
             {rows.length > 0 && shown.length === 0 ? <p className="rounded-2xl bg-white/70 px-4 py-6 text-sm">No {audience === "student" ? "student" : "professional"} named “{who.trim()}” in this list.</p> : null}
             {rows.length === 0 ? <p className="rounded-2xl bg-white/70 px-4 py-6 text-sm">{span === "student" ? "No assignment history recorded yet for this learner." : span === "monthly" ? "No assignment due this month." : "No assignment due on this day."}</p> : null}
+            </>
+            )}
           </>
         )}
       </div>
     </section>
+  );
+}
+
+/** Every topic given to a batch, newest first, searchable. One click opens that day. */
+function TopicIndex({
+  batches,
+  selected,
+  items,
+  onBatch,
+  onOpen,
+}: {
+  batches: TrainingBatch[];
+  selected: string;
+  items: ClassAssignment[];
+  onBatch: (id: string) => void;
+  onOpen: (day: string) => void;
+}) {
+  const [find, setFind] = useState("");
+  const groups = new Map<string, { day: string; title: string; total: number; done: number }>();
+  for (const item of items) {
+    const key = `${item.dueOn}|${item.title}`;
+    const row = groups.get(key) || { day: item.dueOn, title: item.title, total: 0, done: 0 };
+    row.total += 1;
+    if (item.status === "submitted" || item.status === "late") row.done += 1;
+    groups.set(key, row);
+  }
+  const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const topics = [...groups.values()]
+    .filter((row) => words.every((word) => row.title.toLowerCase().includes(word)))
+    .sort((a, b) => b.day.localeCompare(a.day) || a.title.localeCompare(b.title));
+  const months = new Map<string, typeof topics>();
+  for (const row of topics) months.set(row.day.slice(0, 7), [...(months.get(row.day.slice(0, 7)) || []), row]);
+  return (
+    <div className="grid gap-3">
+      <div className="grid gap-3 rounded-2xl bg-white/75 p-4 sm:grid-cols-2">
+        <label className="text-sm">Batch
+          <select value={selected} onChange={(event) => onBatch(event.target.value)} className={field}>
+            {batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.label} · {batch.name}</option>)}
+          </select>
+        </label>
+        <label className="text-sm">Find a topic
+          <span className="mt-1 block">
+            <SearchField
+              value={find}
+              onChange={setFind}
+              placeholder="e.g. joins, SQL, loops"
+              leading={<Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#5d6f68]" aria-hidden="true" />}
+              className="h-11 w-full rounded-xl border border-black/10 bg-white/80 pl-9 text-sm text-[#14211c] outline-none placeholder:text-[#7b8a84] focus:border-black/25"
+            />
+          </span>
+        </label>
+      </div>
+      <p className="text-sm">
+        {groups.size} {groups.size === 1 ? "assignment" : "assignments"} given to this batch
+        {words.length ? ` · ${topics.length} ${topics.length === 1 ? "matches" : "match"} “${find.trim()}”` : ""}. Click one to open that day.
+      </p>
+      {topics.length === 0 ? (
+        <p className="rounded-2xl bg-white/70 px-4 py-6 text-sm">{groups.size ? `No assignment named like “${find.trim()}”.` : "No assignments given to this batch yet."}</p>
+      ) : (
+        [...months.entries()].map(([key, rows]) => (
+          <section key={key} className="grid gap-2">
+            <h3 className="text-xs font-semibold tracking-[0.14em] text-[#3d5a50] uppercase">{monthTitle(key)} · {rows.length}</h3>
+            <ul className="grid gap-2">
+              {rows.map((row) => {
+                const rate = row.total ? Math.round((row.done / row.total) * 100) : 0;
+                return (
+                  <li key={`${row.day}|${row.title}`}>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(row.day)}
+                      className="group grid w-full gap-2 rounded-2xl bg-white/85 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md sm:grid-cols-[10.5rem_1fr_11rem_auto] sm:items-center"
+                    >
+                      <span className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-[#e7f5ef] px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-[#0f5f48] tabular-nums">
+                        <CalendarDays className="size-3.5" aria-hidden="true" /> {dayTitle(row.day)}
+                      </span>
+                      <span className="font-semibold text-[#14211c]">{row.title}</span>
+                      <span className="grid gap-1">
+                        <span className="text-xs text-[#5d6f68] tabular-nums">{row.done} of {row.total} handed in · {rate}%</span>
+                        <span className="h-1.5 overflow-hidden rounded-full bg-black/10"><span className="block h-full rounded-full" style={{ width: `${rate}%`, background: rate >= 80 ? "#16a34a" : rate >= 50 ? "#3b82f6" : "#f97316" }} /></span>
+                      </span>
+                      <span className="text-sm font-medium text-[#0f5f48] group-hover:underline">Open →</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
   );
 }
