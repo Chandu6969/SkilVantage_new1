@@ -2,7 +2,7 @@
 
 import { SearchField } from "@/components/admin/search-field";
 import Link from "next/link";
-import { CalendarDays, ListChecks, Search } from "lucide-react";
+import { CalendarDays, ListChecks, Pencil, Search } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { todayIST } from "@/lib/dates";
@@ -220,6 +220,40 @@ function AssignmentDesk({
     router.refresh();
   }
 
+  const [editing, setEditing] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editDay, setEditDay] = useState("");
+
+  function startEdit(name: string) {
+    setEditing(name);
+    setEditTitle(name);
+    setEditDay(focusDay);
+    setClearError("");
+  }
+
+  async function saveEdit(event: React.FormEvent, title: string) {
+    event.preventDefault();
+    const newTitle = editTitle.trim();
+    if (!newTitle || !editDay) return;
+    setClearing(`edit:${title}`);
+    setClearError("");
+    const response = await fetch("/api/v1/admin/assignments", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ batchId: selected, dueOn: focusDay, title, newTitle, newDueOn: editDay }),
+    });
+    const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    setClearing("");
+    if (!response.ok || !data.ok) {
+      setClearError(data.error || "Could not save the change.");
+      return;
+    }
+    setEditing("");
+    // Follow the assignment to its new day.
+    if (editDay !== focusDay) setFocusDay(editDay);
+    router.refresh();
+  }
+
   // The assignment is given on the day chosen in the calendar at the top.
   function give(event: React.FormEvent) {
     onSubmit(event, focusDay);
@@ -391,9 +425,28 @@ function AssignmentDesk({
             {words.length && span !== "student" ? <p className="-mt-2 text-xs">{shown.length} of {rows.length} shown for “{who.trim()}”</p> : null}
             {span === "daily" && dayTitles.length ? (
               <div className="grid gap-2 rounded-2xl bg-white/75 p-3 text-sm text-[#14211c]">
-                {dayTitles.map(([name, count]) => (
+                {dayTitles.map(([name, count]) => editing === name ? (
+                  <form key={name} onSubmit={(event) => void saveEdit(event, name)} className="grid gap-2 rounded-xl bg-white p-3 sm:grid-cols-[1fr_11rem_auto] sm:items-end">
+                    <label className="text-xs text-[#5d6f68]">Assignment name
+                      <input autoFocus value={editTitle} maxLength={160} onChange={(event) => setEditTitle(event.target.value)} className={field} />
+                    </label>
+                    <label className="text-xs text-[#5d6f68]">Date
+                      <input type="date" value={editDay} onChange={(event) => setEditDay(event.target.value)} className={field} />
+                    </label>
+                    <span className="flex gap-2">
+                      <button type="submit" disabled={clearing !== "" || !editTitle.trim() || !editDay} className="h-11 rounded-xl px-4 text-sm font-medium text-white disabled:opacity-50" style={{ background: theme.from }}>
+                        {clearing === `edit:${name}` ? "Saving…" : "Save"}
+                      </button>
+                      <button type="button" onClick={() => setEditing("")} className="h-11 rounded-xl px-3 text-sm" style={{ boxShadow: "inset 0 0 0 1px rgb(20 33 28 / 0.2)" }}>Cancel</button>
+                    </span>
+                    <span className="text-xs text-[#5d6f68] sm:col-span-3">Changes it for all {count} {count === 1 ? "learner" : "learners"}. Their Pending / Submitted / Late marks are kept.</span>
+                  </form>
+                ) : (
                   <div key={name} className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1 font-medium">{name} <span className="font-normal text-[#5d6f68]">· {count} {count === 1 ? "learner" : "learners"}</span></span>
+                    <button type="button" disabled={clearing !== ""} onClick={() => startEdit(name)} className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium disabled:opacity-50" style={{ color: theme.from, boxShadow: `inset 0 0 0 1px ${theme.from}55` }}>
+                      <Pencil className="size-3.5" aria-hidden="true" /> Edit
+                    </button>
                     <button type="button" disabled={clearing !== ""} onClick={() => void clearDay(name)} className="h-9 rounded-xl px-3 text-xs font-medium text-[#9f1239] disabled:opacity-50" style={{ boxShadow: "inset 0 0 0 1px rgb(159 18 57 / 0.35)" }}>
                       {clearing === name ? "Removing…" : "Remove"}
                     </button>

@@ -263,6 +263,32 @@ export async function deleteAssignments(req: Request) {
   return json({ ok: true, removed });
 }
 
+/** Rename a topic and/or move it to another day, for everyone who has it. Marks are kept. */
+export async function editAssignments(req: Request) {
+  const access = await guard(req);
+  if ("error" in access) return access.error;
+  const body = await readJson(req);
+  if (!body.ok || !body.data || typeof body.data !== "object") return json({ ok: false, error: "Choose the assignment to edit." }, 400);
+  const data = body.data as { batchId?: unknown; dueOn?: unknown; title?: unknown; newTitle?: unknown; newDueOn?: unknown };
+  const batchId = String(data.batchId || "");
+  const dueOn = day(data.dueOn);
+  const title = typeof data.title === "string" ? data.title : "";
+  const newTitle = typeof data.newTitle === "string" ? data.newTitle.trim().slice(0, 160) : "";
+  const newDueOn = day(data.newDueOn);
+  if (!batchId || !dueOn || !title) return json({ ok: false, error: "Choose the assignment to edit." }, 400);
+  if (!newTitle) return json({ ok: false, error: "The assignment name can't be empty." }, 400);
+  if (!newDueOn) return json({ ok: false, error: "Choose a valid date." }, 400);
+  if (newTitle === title && newDueOn === dueOn) return json({ ok: true, moved: 0 });
+  const store = getStore();
+  const rows = (await store.listAssignments()).filter((item) => item.batchId === batchId && item.dueOn === dueOn && item.title === title);
+  if (!rows.length) return json({ ok: false, error: "That assignment was not found. Refresh and try again." }, 404);
+  const createdAt = new Date().toISOString();
+  // Write the new rows first, then remove the old ones, so nothing is lost if one step fails.
+  await store.upsertAssignments(rows.map((item) => ({ ...item, id: assignmentId(), title: newTitle, dueOn: newDueOn, createdAt })));
+  await store.deleteAssignments(batchId, dueOn, title);
+  return json({ ok: true, moved: rows.length });
+}
+
 export async function patchAssignment(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const access = await guard(req);
   if ("error" in access) return access.error;
