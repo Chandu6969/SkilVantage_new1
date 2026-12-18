@@ -2,7 +2,7 @@
 
 import { SearchField } from "@/components/admin/search-field";
 import Link from "next/link";
-import { CalendarDays, ListChecks, Pencil, Search } from "lucide-react";
+import { CalendarDays, ListChecks, Pencil, Printer, Search } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { todayIST } from "@/lib/dates";
@@ -326,6 +326,14 @@ function AssignmentDesk({
               style={{ colorScheme: "dark" }}
             />
           ) : null}
+          <Link
+            href={`/admin/print?section=assignments&batch=${selected}&span=batch${span === "monthly" ? `&month=${month}` : ""}`}
+            title="One PDF with every student and every assignment: submitted, late or not submitted"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-medium"
+            style={{ color: theme.from }}
+          >
+            <Printer className="size-4" aria-hidden="true" /> Print whole batch{span === "monthly" ? " (this month)" : ""}
+          </Link>
           {span !== "topics" && (span !== "student" || learner) ? (
             <Link href={printHref} className="inline-flex h-10 items-center rounded-xl bg-white px-3 text-sm font-medium" style={{ color: theme.from }}>
               {span === "monthly" ? "Print monthly report" : span === "student" ? "Print student history" : "Print daily report"}

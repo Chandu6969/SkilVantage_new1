@@ -43,6 +43,7 @@ export function reportFileTitle(input: ReportNameInput) {
       return withBatch(month ? `Attendance Report ${reportMonth(month)}` : `Attendance Report ${reportDay(date)}`);
     case "assignments":
       if (span === "student") return clean(`Assignment History${personName ? ` - ${personName}` : ""}`);
+      if (span === "batch") return withBatch(`Assignment Status ${month ? reportMonth(month) : "All"}`);
       return withBatch(span === "monthly" && month ? `Assignment Report ${reportMonth(month)}` : `Assignment Report ${reportDay(date)}`);
     case "teachers":
       return clean(`Teacher Payment Report ${reportMonth(month || date.slice(0, 7))}${personName ? ` - ${personName}` : ""}`);

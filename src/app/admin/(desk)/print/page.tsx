@@ -8,6 +8,7 @@ import { AttendanceRegister, type RegisterCode, type RegisterStudent } from "@/c
 import { HOLIDAY_NAMES } from "@/lib/holiday-names";
 import { isOffDay } from "@/lib/class-days";
 import { reportFileTitle } from "@/lib/report-names";
+import { AssignmentMatrix } from "@/components/admin/assignment-matrix";
 import { buildStudentProfile } from "@/lib/student-profile";
 import { displayPhone } from "@/lib/batches";
 import { classPay } from "@/lib/faculty";
@@ -381,6 +382,23 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
   const members = (await store.listMembers(batch.id)).sort((a, b) => a.fullName.localeCompare(b.fullName));
   const tone = toneOf(batch.learnerType);
   const audience = batch.learnerType === "professional" ? "Professionals" : "Students";
+
+  if (section === "assignments" && params.span === "batch") {
+    // Every learner × every assignment, so students can see what they still owe.
+    const monthKey = /^\d{4}-\d{2}$/.test(params.month || "") ? params.month! : "";
+    const items = (await store.listAssignments(batch.id)).filter((item) => item.batchId === batch.id && (!monthKey || item.dueOn.startsWith(monthKey)));
+    return (
+      <AssignmentMatrix
+        back="/admin/assignments"
+        batchName={batch.name}
+        audience={audience}
+        period={monthKey ? monthTitle(monthKey) : "All assignments so far"}
+        generated={generated}
+        members={members}
+        items={items}
+      />
+    );
+  }
 
   if (section === "assignments" && params.span === "student") {
     const learner = members.find((member) => member.id === params.student);

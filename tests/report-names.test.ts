@@ -16,6 +16,8 @@ test("report file names", () => {
   assert.equal(reportFileTitle({ section: "assignments", date: "2026-12-06", span: "student", personName: "Divya Sri" }), "Assignment History - Divya Sri");
   assert.equal(reportFileTitle({ section: "teachers", date: "2026-12-06", month: "2026-12", personName: "Lova Raj" }), "Teacher Payment Report Dec 2026 - Lova Raj");
   assert.equal(reportFileTitle({ section: "person", date: "2026-12-06", personName: "Divya Sri" }), "Student Profile - Divya Sri");
+  assert.equal(reportFileTitle({ section: "assignments", date: "2026-12-06", span: "batch", batchName: "SASI" }), "Assignment Status All - SASI");
+  assert.equal(reportFileTitle({ section: "assignments", date: "2026-12-06", span: "batch", month: "2026-12", batchName: "SASI" }), "Assignment Status Dec 2026 - SASI");
   assert.equal(reportFileTitle({ section: "cash", date: "2026-12-06" }), "Cash Book Report All months");
   assert.equal(reportFileTitle({ section: "attendance", date: "2026-12-06", batchName: "A/B: Batch" }), "Attendance Report 06 Dec, 2026 - A B Batch");
 });
